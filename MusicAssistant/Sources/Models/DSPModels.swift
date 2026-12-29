@@ -216,7 +216,7 @@ struct DSPConfig: Codable, Equatable {
 
     mutating func setEQ(enabled: Bool? = nil, preamp: Double? = nil, bands: [ParametricEQBand]? = nil) {
         ensureEQFilter()
-        upsertFilter(of: "parametric_eq") { obj in
+        upsertFilter(type: "parametric_eq") { obj in
             if let enabled { obj["enabled"] = .bool(enabled) }
             if let preamp { obj["preamp"] = .double(preamp) }
             if let bands {
