@@ -273,6 +273,31 @@ def verify_swift(errors: list[str]) -> None:
 
     # Check AppState references from Views
     appstate_txt = (SOURCES / "App/AppState.swift").read_text(encoding="utf-8")
+
+    # Check Sendspin iOS receiver regressions (AVAudioSession -50, proxy auth, sequential handshake)
+    sp_txt = (SOURCES / "Services/SendspinPlayerService.swift").read_text(encoding="utf-8")
+    sp_no_comments = re.sub(r"//.*", "", sp_txt)
+    check(
+        not (".allowAirPlay" in sp_no_comments and ".playback" in sp_no_comments),
+        "SendspinPlayerService does not combine .playback with .allowAirPlay (OSStatus -50 guard)",
+        errors,
+    )
+    for needle, desc in [
+        ('"type": "auth"', "proxy auth message"),
+        ('"auth_ok"', "proxy auth_ok verification"),
+        ('"available": true', "aiosendspin client/state available field"),
+        ('client/goodbye', "client/goodbye shutdown message"),
+        ('interruptionNotification', "AVAudioSession interruption observer"),
+        ('routeChangeNotification', "AVAudioSession route change observer"),
+        (':8927', "LAN :8927 fallback"),
+    ]:
+        check(needle in sp_txt, f"SendspinPlayerService contains {desc}", errors)
+    sp_calls = re.findall(r"sendspinService\.start\([^)]*\)", appstate_txt)
+    check(
+        len(sp_calls) >= 4 and all("token:" in c for c in sp_calls),
+        f"All sendspinService.start(...) calls in AppState pass token: ({len(sp_calls)} calls)",
+        errors,
+    )
     appstate_members = set(re.findall(r"(?:@Published\s+)?(?:var|let|func)\s+(\w+)", appstate_txt))
     missing_refs: set[str] = set()
     for sf in (SOURCES / "Views").rglob("*.swift"):

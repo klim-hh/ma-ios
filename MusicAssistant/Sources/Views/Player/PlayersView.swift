@@ -216,6 +216,17 @@ struct SendspinCardView: View {
         }
     }
 
+    private var registeredPlayer: MAPlayer? {
+        appState.availablePlayers.first(where: { $0.playerId == sp.clientId })
+    }
+
+    private var needsReconnect: Bool {
+        switch sp.state {
+        case .error, .idle: return true
+        default: return false
+        }
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
@@ -229,16 +240,61 @@ struct SendspinCardView: View {
                     set: { appState.setSendspinEnabled($0) }
                 ))
             }
-            HStack {
-                Text("Status: \(sp.state.label)")
-                    .font(.system(size: 11, design: .monospaced))
-                    .foregroundColor(KlimPalette.soft(scheme))
-                Spacer()
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 6) {
+                    Text("Status: \(sp.state.label)")
+                        .font(.system(size: 11, design: .monospaced))
+                        .foregroundColor(KlimPalette.soft(scheme))
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 4)
+                    if !sp.endpointLabel.isEmpty {
+                        Text(sp.endpointLabel)
+                            .font(.system(size: 9, weight: .bold, design: .monospaced))
+                            .foregroundColor(KlimPalette.ink)
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, 2)
+                            .background(KlimPalette.accent)
+                            .clipShape(KlimNotchShape(notch: 2))
+                    }
+                }
                 Text(sp.clientId)
                     .font(.system(size: 10, design: .monospaced))
                     .foregroundColor(KlimPalette.muted(scheme))
             }
-            Text("Streamt PCM-Audio über /sendspin direkt auf dieses iPhone (AVAudioEngine, Hintergrund-Audio aktiv).")
+            if sp.isEnabled {
+                HStack(spacing: 8) {
+                    if let player = registeredPlayer {
+                        if appState.selectedPlayerId == player.playerId {
+                            Text("AKTIV")
+                                .font(.system(size: 9, weight: .bold, design: .monospaced))
+                                .foregroundColor(KlimPalette.ink)
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 4)
+                                .background(KlimPalette.accent)
+                                .clipShape(KlimNotchShape(notch: 2))
+                        } else {
+                            Button {
+                                Haptics.selection()
+                                appState.selectPlayer(player.playerId)
+                            } label: {
+                                Label("Als Player wählen", systemImage: "iphone")
+                            }
+                            .buttonStyle(KlimSecondaryButtonStyle(active: true, compact: true))
+                        }
+                    }
+                    if needsReconnect {
+                        Button {
+                            Haptics.selection()
+                            appState.reconnectSendspin()
+                        } label: {
+                            Label("Neu verbinden", systemImage: "arrow.clockwise")
+                        }
+                        .buttonStyle(KlimSecondaryButtonStyle(compact: true))
+                    }
+                    Spacer()
+                }
+            }
+            Text("Streamt PCM-Audio über /sendspin (mit LAN-Fallback :8927) direkt auf dieses iPhone (AVAudioEngine, Hintergrund-Audio aktiv).")
                 .font(.system(size: 11))
                 .foregroundColor(KlimPalette.muted(scheme))
         }

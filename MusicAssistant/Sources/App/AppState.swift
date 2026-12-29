@@ -160,6 +160,19 @@ final class AppState: ObservableObject {
             self?.handleMAEvent(name: event, data: data, objectId: objectId)
         }
 
+        sendspinService.onLog = { [weak self] msg in
+            self?.log("Sendspin: \(msg)")
+        }
+        sendspinService.onReady = { [weak self] in
+            Task { [weak self] in
+                try? await Task.sleep(nanoseconds: 1_200_000_000)
+                guard let self, self.connectionState == .connected else { return }
+                if let pList = try? await self.client.getPlayers() {
+                    self.players = pList
+                }
+            }
+        }
+
         nowPlayingBridge.onPlay = { [weak self] in
             guard let pid = self?.selectedPlayerId, !pid.isEmpty else { return }
             Task { try? await self?.client.play(playerId: pid) }
@@ -266,7 +279,7 @@ final class AppState: ObservableObject {
         do {
             try await client.connect(baseURL: serverURL, token: serverToken)
             if sendspinService.isEnabled {
-                sendspinService.start(baseURL: serverURL)
+                sendspinService.start(baseURL: serverURL, token: serverToken)
             }
             if let haURL = KeychainStore.get(.haServerURL),
                let haTok = KeychainStore.get(.haToken),
@@ -287,6 +300,9 @@ final class AppState: ObservableObject {
         KeychainStore.set(serverURL, for: .maServerURL)
         KeychainStore.set(serverToken, for: .maToken)
         isConfigured = true
+        if sendspinService.isEnabled {
+            sendspinService.start(baseURL: serverURL, token: serverToken)
+        }
     }
 
     func connectWithCredentials(url: String, username: String, password: String) async throws {
@@ -337,7 +353,7 @@ final class AppState: ObservableObject {
                 case .ready, .playing, .connecting:
                     break
                 case .idle, .error:
-                    sendspinService.start(baseURL: serverURL)
+                    sendspinService.start(baseURL: serverURL, token: serverToken)
                 }
             }
         }
@@ -713,10 +729,15 @@ final class AppState: ObservableObject {
     func setSendspinEnabled(_ enabled: Bool) {
         sendspinService.isEnabled = enabled
         if enabled {
-            sendspinService.start(baseURL: serverURL)
+            sendspinService.start(baseURL: serverURL, token: serverToken)
         } else {
             sendspinService.stop(resetEnabled: true)
         }
+    }
+
+    func reconnectSendspin() {
+        guard sendspinService.isEnabled else { return }
+        sendspinService.start(baseURL: serverURL, token: serverToken)
     }
 
     // MARK: - DSP Studio
