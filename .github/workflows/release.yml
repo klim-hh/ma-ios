@@ -1,0 +1,116 @@
+name: Build & Release (iOS IPA)
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-ios:
+    name: Build Music Assistant iOS IPA
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Show Xcode version
+        run: xcodebuild -version
+
+      - name: Verify bundled offline LyricsStage & AppIcon
+        run: |
+          test -f MusicAssistant/Resources/LyricsStage/index.html
+          test -f MusicAssistant/Resources/LyricsStage/lyrics-stage.js
+          test -f MusicAssistant/Resources/LyricsStage/lyrics-stage.css
+          test -d MusicAssistant/Resources/LyricsStage/fonts
+          test -f MusicAssistant/Resources/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build iOS App (Unsigned Release)
+        run: |
+          mkdir -p build/Release-iphoneos
+          xcodebuild \
+            -project MusicAssistant.xcodeproj \
+            -scheme MusicAssistant \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="" \
+            CONFIGURATION_BUILD_DIR="$PWD/build/Release-iphoneos" \
+            build
+
+      - name: Embed Entitlements (Ad-Hoc Sign for Sideloaders)
+        run: |
+          APP_PATH=$(find build/Release-iphoneos -maxdepth 2 -name "MusicAssistant.app" | head -n 1)
+          test -n "$APP_PATH"
+          codesign --force --sign "-" --entitlements MusicAssistant/Resources/MusicAssistant.entitlements --timestamp=none "$APP_PATH"
+          codesign -d --entitlements - --xml "$APP_PATH" | grep -q "com.apple.security.application-groups"
+          echo "Entitlements embedded OK"
+
+      - name: Verify LaunchScreen, Info.plist & Offline LyricsStage
+        run: |
+          APP_PATH=$(find build/Release-iphoneos -maxdepth 2 -name "MusicAssistant.app" | head -n 1)
+          test -n "$APP_PATH"
+          test -d "$APP_PATH/LaunchScreen.storyboardc"
+          test "$(plutil -extract UILaunchStoryboardName raw "$APP_PATH/Info.plist")" = "LaunchScreen"
+          plutil -extract NSLocalNetworkUsageDescription raw "$APP_PATH/Info.plist" >/dev/null
+          test -f "$APP_PATH/LyricsStage/index.html"
+          test -f "$APP_PATH/LyricsStage/lyrics-stage.js"
+          test -f "$APP_PATH/LyricsStage/lyrics-stage.css"
+          test -d "$APP_PATH/LyricsStage/fonts"
+          echo "iOS bundle verified OK"
+
+      - name: Package IPA
+        run: |
+          APP_PATH=$(find build/Release-iphoneos -maxdepth 2 -name "MusicAssistant.app" | head -n 1)
+          test -n "$APP_PATH"
+          rm -rf Payload MusicAssistant-iOS-unsigned.ipa
+          mkdir -p Payload
+          cp -R "$APP_PATH" Payload/MusicAssistant.app
+          zip -qry MusicAssistant-iOS-unsigned.ipa Payload
+          ls -lh MusicAssistant-iOS-unsigned.ipa
+
+      - name: Upload iOS IPA Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MusicAssistant-iOS-unsigned-ipa
+          path: MusicAssistant-iOS-unsigned.ipa
+          retention-days: 90
+
+  publish-release:
+    name: Publish GitHub Release
+    runs-on: ubuntu-latest
+    needs: [ build-ios ]
+    if: startsWith(github.ref, 'refs/tags/v')
+
+    steps:
+      - name: Download iOS IPA Artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: MusicAssistant-iOS-unsigned-ipa
+          path: release-assets
+
+      - name: Verify Release Asset
+        run: |
+          ls -lh release-assets
+          test -f release-assets/MusicAssistant-iOS-unsigned.ipa
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Music Assistant iOS ${{ github.ref_name }}
+          files: |
+            release-assets/MusicAssistant-iOS-unsigned.ipa
+          generate_release_notes: true

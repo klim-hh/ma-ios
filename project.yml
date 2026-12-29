@@ -1,0 +1,58 @@
+name: MusicAssistant
+options:
+  bundleIdPrefix: de.klehausen
+  deploymentTarget:
+    iOS: "17.0"
+  xcodeVersion: "16.0"
+
+settings:
+  base:
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+    SWIFT_VERSION: "5.0"
+    IPHONEOS_DEPLOYMENT_TARGET: "17.0"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    SUPPORTS_MACCATALYST: NO
+
+targets:
+  MusicAssistant:
+    type: application
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources:
+      - path: MusicAssistant/Sources
+      - path: MusicAssistant/Resources
+        excludes:
+          - Info.plist
+          - MusicAssistant.entitlements
+          - LyricsStage
+      - path: MusicAssistant/Resources/LyricsStage
+        type: folder
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: de.klehausen.musicassistant
+        PRODUCT_NAME: MusicAssistant
+        GENERATE_INFOPLIST_FILE: NO
+        INFOPLIST_FILE: MusicAssistant/Resources/Info.plist
+        CODE_SIGN_ENTITLEMENTS: MusicAssistant/Resources/MusicAssistant.entitlements
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        ENABLE_PREVIEWS: YES
+        SWIFT_STRICT_CONCURRENCY: minimal
+    dependencies:
+      - sdk: Accelerate.framework
+      - sdk: AVFoundation.framework
+      - sdk: MediaPlayer.framework
+      - sdk: WebKit.framework
+      - sdk: Security.framework
+      - sdk: CryptoKit.framework
+
+schemes:
+  MusicAssistant:
+    build:
+      targets:
+        MusicAssistant: all
+    run:
+      config: Debug
+    archive:
+      config: Release
