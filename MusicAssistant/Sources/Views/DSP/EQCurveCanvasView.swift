@@ -120,17 +120,28 @@ private struct EQCurveContentView: View {
         let count = bins.count
         guard count > 0 else { return }
         let barW = size.width / CGFloat(count)
-        for i in 0..<count {
-            let norm = CGFloat(max(0, min(1, (bins[i] + 84.0) / 84.0)))
-            let barH = norm * size.height
-            let rect = CGRect(x: CGFloat(i) * barW + 0.5, y: size.height - barH, width: max(1, barW - 1), height: barH)
-            let col = norm > 0.85 ? KlimPalette.bad(scheme).opacity(0.42) : KlimPalette.accent.opacity(0.24)
-            ctx.fill(Path(rect), with: .color(col))
+        let blockH: CGFloat = 5
+        let blockGap: CGFloat = 2
+        let rows = Int(size.height / (blockH + blockGap))
 
-            let pNorm = CGFloat(max(0, min(1, (peaks[i] + 84.0) / 84.0)))
-            let py = size.height - pNorm * size.height
-            let peakRect = CGRect(x: CGFloat(i) * barW + 0.5, y: py, width: max(1, barW - 1), height: 1.5)
-            ctx.fill(Path(peakRect), with: .color(KlimPalette.ok(scheme).opacity(0.55)))
+        // Blocky 16-bit LED spectrum columns
+        for i in 0..<count {
+            let norm = max(0.0, min(1.0, Double((bins[i] + 84.0) / 84.0)))
+            let litRows = Int((norm * Double(rows)).rounded())
+            let x = CGFloat(i) * barW + 0.5
+            let w = max(1.5, barW - 1.5)
+            for row in 0..<litRows {
+                let y = size.height - CGFloat(row + 1) * (blockH + blockGap)
+                let frac = Double(row) / Double(max(1, rows))
+                let col: Color = frac > 0.85
+                    ? KlimPalette.bad(scheme).opacity(0.65)
+                    : (frac > 0.65 ? KlimPalette.warn(scheme).opacity(0.55) : KlimPalette.accent.opacity(0.42))
+                ctx.fill(Path(CGRect(x: x, y: y, width: w, height: blockH)), with: .color(col))
+            }
+            let pNorm = max(0.0, min(1.0, Double((peaks[i] + 84.0) / 84.0)))
+            let pRow = max(0, min(rows - 1, Int((pNorm * Double(rows)).rounded())))
+            let py = size.height - CGFloat(pRow + 1) * (blockH + blockGap)
+            ctx.fill(Path(CGRect(x: x, y: py, width: w, height: 3)), with: .color(KlimPalette.ok(scheme).opacity(0.85)))
         }
     }
 
@@ -301,7 +312,7 @@ private struct EQCurveContentView: View {
                                 .font(.system(size: 13))
                         }
                     }
-                    Toggle("", isOn: Binding(
+                    PixelToggle(isOn: Binding(
                         get: { band.enabled },
                         set: { val in
                             var list = bands
@@ -309,8 +320,6 @@ private struct EQCurveContentView: View {
                             appState.mutateDSP(immediate: true) { $0.setEQ(bands: list) }
                         }
                     ))
-                    .labelsHidden()
-                    .tint(KlimPalette.accent)
                 }
 
                 HStack(spacing: 8) {
@@ -410,13 +419,15 @@ private struct EQCurveContentView: View {
                 }
                 .buttonStyle(KlimSecondaryButtonStyle(compact: true))
                 Spacer()
-                Toggle("EQ aktiv", isOn: Binding(
-                    get: { appState.dspConfig?.eqEnabled ?? false },
-                    set: { on in appState.mutateDSP(immediate: true) { $0.setEQ(enabled: on) } }
-                ))
-                .font(.system(size: 12, weight: .bold))
-                .tint(KlimPalette.accent)
-                .fixedSize()
+                HStack {
+                    Text("EQ AKTIV")
+                        .font(.system(size: 11, weight: .heavy, design: .monospaced))
+                        .foregroundColor(KlimPalette.soft(scheme))
+                    PixelToggle(isOn: Binding(
+                        get: { appState.dspConfig?.eqEnabled ?? false },
+                        set: { on in appState.mutateDSP(immediate: true) { $0.setEQ(enabled: on) } }
+                    ))
+                }
             }
         }
         .klimCard(raised: true)
@@ -439,8 +450,7 @@ private struct EQCurveContentView: View {
                     .font(.system(size: 12, weight: .bold, design: .monospaced))
                     .foregroundColor(KlimPalette.accentText(scheme))
             }
-            Slider(value: value, in: range, step: step)
-                .tint(KlimPalette.accent)
+            PixelSlider(value: value, range: range, step: step, tint: KlimPalette.accent)
         }
     }
 }

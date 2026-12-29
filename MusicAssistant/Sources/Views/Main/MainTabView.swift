@@ -9,32 +9,32 @@ struct MainTabView: View {
             TabView(selection: $appState.activeTab) {
                 NavigationStack {
                     HomeView()
+                        .toolbar(.hidden, for: .tabBar)
                 }
-                .tabItem { Label(MainTab.home.title, systemImage: MainTab.home.symbolName) }
                 .tag(MainTab.home)
 
                 NavigationStack {
                     LibraryView()
+                        .toolbar(.hidden, for: .tabBar)
                 }
-                .tabItem { Label(MainTab.library.title, systemImage: MainTab.library.symbolName) }
                 .tag(MainTab.library)
 
                 NavigationStack {
                     SearchView()
+                        .toolbar(.hidden, for: .tabBar)
                 }
-                .tabItem { Label(MainTab.search.title, systemImage: MainTab.search.symbolName) }
                 .tag(MainTab.search)
 
                 NavigationStack {
                     DSPStudioView()
+                        .toolbar(.hidden, for: .tabBar)
                 }
-                .tabItem { Label(MainTab.dsp.title, systemImage: MainTab.dsp.symbolName) }
                 .tag(MainTab.dsp)
 
                 NavigationStack {
                     PlayersView()
+                        .toolbar(.hidden, for: .tabBar)
                 }
-                .tabItem { Label(MainTab.players.title, systemImage: MainTab.players.symbolName) }
                 .tag(MainTab.players)
             }
             .onChange(of: appState.activeTab) { _, tab in
@@ -45,31 +45,33 @@ struct MainTabView: View {
                 }
             }
 
-            if appState.selectedPlayer != nil && appState.currentItem != nil {
-                MiniPlayerBar()
-                    .padding(.horizontal, 10)
-                    .padding(.bottom, 54)
+            VStack(spacing: 6) {
+                if appState.selectedPlayer != nil && appState.currentItem != nil {
+                    MiniPlayerBar()
+                        .padding(.horizontal, 10)
+                }
+                PixelTabBar(activeTab: $appState.activeTab)
             }
 
             if let toast = appState.toastMessage {
                 VStack {
                     HStack(spacing: 8) {
                         KlimStatusLamp(state: appState.toastIsError ? .bad : .ok)
-                        Text(toast)
-                            .font(.system(size: 13, weight: .semibold))
+                        Text(toast.uppercased())
+                            .font(.system(size: 11, weight: .heavy, design: .monospaced))
                             .foregroundColor(KlimPalette.text(scheme))
                     }
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 10)
-                    .background(KlimPalette.raised(scheme))
-                    .clipShape(KlimNotchShape(notch: 3))
-                    .overlay(KlimNotchShape(notch: 3).stroke(appState.toastIsError ? KlimPalette.bad(scheme) : KlimPalette.accent, lineWidth: 1))
-                    .shadow(color: .black.opacity(0.45), radius: 8, y: 4)
+                    .pixelPanel(
+                        raised: true,
+                        accentBorder: !appState.toastIsError,
+                        padding: 10,
+                        notch: 3
+                    )
                     .padding(.top, 8)
                     Spacer()
                 }
                 .transition(.move(edge: .top).combined(with: .opacity))
-                .animation(.easeOut(duration: 0.2), value: appState.toastMessage)
+                .animation(.easeOut(duration: 0.16), value: appState.toastMessage)
             }
         }
         .sheet(isPresented: $appState.showNowPlaying) {

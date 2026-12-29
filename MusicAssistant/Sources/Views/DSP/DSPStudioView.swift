@@ -25,12 +25,7 @@ struct DSPStudioView: View {
             VStack(alignment: .leading, spacing: 14) {
                 headerControls
                 gainBar
-                Picker("DSP Bereich", selection: $selectedTab) {
-                    ForEach(tabs) { tab in
-                        Text(tab.rawValue).tag(tab)
-                    }
-                }
-                .pickerStyle(.segmented)
+                PixelSegmentedControl(options: tabs, selection: $selectedTab) { $0.rawValue }
 
                 if appState.dspConfig == nil {
                     VStack(spacing: 10) {
@@ -58,7 +53,7 @@ struct DSPStudioView: View {
             .padding(.top, 8)
             .padding(.bottom, 120)
         }
-        .background(KlimPalette.bg(scheme).ignoresSafeArea())
+        .background(PixelWorkshopBackground())
         .navigationTitle("DSP Studio")
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
@@ -131,12 +126,14 @@ struct DSPStudioView: View {
                 }
                 .buttonStyle(KlimSecondaryButtonStyle(active: appState.dspBypassed, compact: true))
 
-                Toggle("", isOn: Binding(
-                    get: { appState.dspConfig?.enabled ?? false },
-                    set: { on in appState.mutateDSP(immediate: true) { $0.enabled = on } }
-                ))
-                .labelsHidden()
-                .tint(KlimPalette.accent)
+                PixelToggle(
+                    isOn: Binding(
+                        get: { appState.dspConfig?.enabled ?? false },
+                        set: { on in appState.mutateDSP(immediate: true) { $0.enabled = on } }
+                    ),
+                    onLabel: "DSP",
+                    offLabel: "OFF"
+                )
             }
 
             HStack(spacing: 8) {
@@ -189,15 +186,15 @@ struct DSPStudioView: View {
                         .font(.system(size: 10, weight: .bold, design: .monospaced))
                         .foregroundColor(KlimPalette.accentText(scheme))
                 }
-                Slider(
+                PixelSlider(
                     value: Binding(
                         get: { appState.dspConfig?.inputGain ?? 0 },
                         set: { val in appState.mutateDSP { $0.inputGain = val } }
                     ),
-                    in: -15...15,
-                    step: 0.5
+                    range: -15...15,
+                    step: 0.5,
+                    tint: KlimPalette.info(scheme)
                 )
-                .tint(KlimPalette.info(scheme))
             }
 
             VStack(alignment: .leading, spacing: 3) {
@@ -210,15 +207,15 @@ struct DSPStudioView: View {
                         .font(.system(size: 10, weight: .bold, design: .monospaced))
                         .foregroundColor(KlimPalette.accentText(scheme))
                 }
-                Slider(
+                PixelSlider(
                     value: Binding(
                         get: { appState.dspConfig?.outputGain ?? 0 },
                         set: { val in appState.mutateDSP { $0.outputGain = val } }
                     ),
-                    in: -15...15,
-                    step: 0.5
+                    range: -15...15,
+                    step: 0.5,
+                    tint: KlimPalette.accent
                 )
-                .tint(KlimPalette.accent)
             }
         }
         .klimCard(raised: true, padding: 10)
@@ -232,15 +229,13 @@ private struct LightSyncSectionView: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 KlimSectionHeader(title: "Light Sync Shows", badge: haLights.statusText)
-                Toggle("", isOn: Binding(
+                PixelToggle(isOn: Binding(
                     get: { haLights.enabled },
                     set: { on in
                         haLights.enabled = on
                         Task { await haLights.applyConfig() }
                     }
                 ))
-                .labelsHidden()
-                .tint(KlimPalette.accent)
             }
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
                 ForEach(LightShowPreset.all) { preset in

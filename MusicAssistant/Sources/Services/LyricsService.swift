@@ -74,11 +74,17 @@ actor LyricsService {
         }
 
         let (cleanTitle, cleanArtist) = Self.cleanQuery(title: title, artist: artist)
+        async let lpTask = fetchLyricsPlus(title: cleanTitle, artist: cleanArtist, album: album, duration: duration)
 
-        // 1. Music Assistant synced LRC
+        // 1. Music Assistant synced LRC (keep exact timing unless LyricsPlus aligns cleanly!)
         if let maLRC = maSyncedLRC, !maLRC.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             let parsed = LyricsParser.parseLRC(maLRC, fallbackDuration: duration)
             if !parsed.isEmpty {
+                if let lp = await lpTask, lp.wordSynced,
+                   let aligned = LyricsParser.align(lyricsPlus: lp, toReferenceLRC: maLRC, songDuration: duration) {
+                    store(aligned, for: key)
+                    return aligned
+                }
                 let res = LyricsResult(
                     found: true,
                     synced: true,
@@ -91,37 +97,48 @@ actor LyricsService {
                     title: cleanTitle,
                     artist: artist,
                     album: album,
-                    instrumental: false
+                    instrumental: false,
+                    duration: duration
                 )
                 store(res, for: key)
                 return res
             }
         }
 
-        // 2. LyricsPlus (real word/syllable timestamps + songParts for Wave Director)
-        if let lp = await fetchLyricsPlus(title: cleanTitle, artist: cleanArtist, album: album, duration: duration) {
-            store(lp, for: key)
-            return lp
-        }
-
-        // 3. LRCLIB exact get
-        var bestPlain: LyricsResult?
-        for (t, a) in [(cleanTitle, cleanArtist), (title, artist)] where !t.isEmpty {
-            if let lrcRes = await fetchLRCLIBGet(title: t, artist: a, duration: duration) {
-                if lrcRes.synced {
-                    store(lrcRes, for: key)
-                    return lrcRes
-                }
-                if bestPlain == nil { bestPlain = lrcRes }
-            }
-        }
-
-        // 4. Combined search: LRCLIB + Karalyr (synced preferred, duration ranked)
+        // 2. Fetch LRCLIB & search in parallel with LyricsPlus so we can verify/align timestamps
+        async let lrcExactTask = fetchLRCLIBGet(title: cleanTitle, artist: cleanArtist, duration: duration)
         let query = "\(cleanArtist) \(cleanTitle)".trimmingCharacters(in: .whitespaces)
-        let cands = await searchCandidates(query: query, duration: duration)
+        async let candsTask = searchCandidates(query: query, duration: duration)
+
+        let lp = await lpTask
+        let lrcExact = await lrcExactTask
+        let cands = await candsTask
+
+        let refLRC: String? = {
+            if let lrcExact, lrcExact.synced, !lrcExact.rawLRC.isEmpty { return lrcExact.rawLRC }
+            if let topSynced = cands.first(where: { $0.synced && !$0.syncedLRC.isEmpty }) { return topSynced.syncedLRC }
+            return nil
+        }()
+
+        if let lp, let refLRC {
+            if let aligned = LyricsParser.align(lyricsPlus: lp, toReferenceLRC: refLRC, songDuration: duration) {
+                store(aligned, for: key)
+                return aligned
+            }
+            // Reject drifted/mismatched LyricsPlus and use exact duration-matched LRC instead!
+        }
+
+        if let lrcExact, lrcExact.synced {
+            store(lrcExact, for: key)
+            return lrcExact
+        }
         if let topSynced = cands.first(where: { $0.synced && !$0.syncedLRC.isEmpty }) {
             let res = setManualSelection(topSynced, uri: uri, title: title, artist: artist)
             if res.found { return res }
+        }
+        if let lp, lp.isDurationPlausible(for: duration) {
+            store(lp, for: key)
+            return lp
         }
 
         // 5. Plain fallbacks: MA plain -> LRCLIB plain -> Karalyr plain -> Lyrics.ovh
@@ -136,9 +153,9 @@ actor LyricsService {
             return res
         }
 
-        if let bestPlain {
-            store(bestPlain, for: key)
-            return bestPlain
+        if let lrcExact, lrcExact.found {
+            store(lrcExact, for: key)
+            return lrcExact
         }
 
         if let topPlain = cands.first(where: { !$0.plainLyrics.isEmpty }) {

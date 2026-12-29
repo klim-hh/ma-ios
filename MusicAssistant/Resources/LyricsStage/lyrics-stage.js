@@ -3847,12 +3847,13 @@ function parseLyrics(lrc, duration = 0) {
 }
 
 function parseWordLines(wordLines, duration = 0) {
+  const sortedRows = (wordLines || []).slice().sort((a, b) => (a.t || 0) - (b.t || 0));
   const lines = [];
   const words = [];
-  wordLines.forEach((row, idx) => {
-    const timed = (row.words || []).filter((w) => w.text?.trim());
+  sortedRows.forEach((row, idx) => {
+    const timed = (row.words || []).filter((w) => w.text?.trim()).slice().sort((a, b) => (a.t || 0) - (b.t || 0));
     if (!timed.length) return;
-    const nextStart = wordLines[idx + 1]?.t ?? Math.max(row.end || row.t + 5, duration || 0);
+    const nextStart = sortedRows[idx + 1]?.t ?? Math.max(row.end || row.t + 5, duration || 0);
     const parts = Math.ceil(timed.length / 7);
     let from = 0;
     for (let p = 1; p <= parts; p++) {
@@ -3862,9 +3863,15 @@ function parseWordLines(wordLines, duration = 0) {
       if (!set.length) continue;
       const li = lines.length;
       const first = words.length;
-      set.forEach((x, k) => words.push({ text: x.text, t: x.t, end: x.end, line: li, k, n: set.length, first, i: first + k }));
-      const end = timed[to]?.t ?? Math.min(Math.max(row.end || set.at(-1).end, set.at(-1).t + 0.4), nextStart);
-      lines.push({ t: set[0].t, end: Math.max(set[0].t + 0.3, end), text: set.map((x) => x.text).join(" "), words: words.slice(first) });
+      set.forEach((x, k) => {
+        const prev = words.at(-1);
+        const safeT = Math.max(0, prev && (x.t || 0) < prev.t ? prev.t : (x.t || 0));
+        words.push({ text: x.text, t: safeT, end: Math.max(safeT + 0.08, x.end || safeT + 0.25), line: li, k, n: set.length, first, i: first + k });
+      });
+      const lastWord = words.at(-1);
+      const lineStart = words[first].t;
+      const end = timed[to]?.t ?? Math.min(Math.max(row.end || lastWord.end, lastWord.t + 0.4), Math.max(lineStart + 0.3, nextStart));
+      lines.push({ t: lineStart, end: Math.max(lineStart + 0.3, end), text: set.map((x) => x.text).join(" "), words: words.slice(first) });
       from = to;
     }
   });

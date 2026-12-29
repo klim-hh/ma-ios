@@ -65,7 +65,7 @@ struct MediaDetailView: View {
             .padding(.top, 10)
             .padding(.bottom, 120)
         }
-        .background(KlimPalette.bg(scheme).ignoresSafeArea())
+        .background(PixelWorkshopBackground())
         .navigationTitle(item.mediaType.singularName)
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { isFavorite = item.favorite }

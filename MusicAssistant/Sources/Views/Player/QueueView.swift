@@ -75,7 +75,7 @@ struct QueueView: View {
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
         }
-        .background(KlimPalette.bg(scheme).ignoresSafeArea())
+        .background(PixelWorkshopBackground())
         .navigationTitle("Warteschlange")
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {

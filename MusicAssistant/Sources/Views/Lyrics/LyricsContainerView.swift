@@ -12,7 +12,7 @@ struct LyricsContainerView: View {
             topControlBar
             NativeLyricsView()
         }
-        .background(KlimPalette.bg(scheme).ignoresSafeArea())
+        .background(PixelWorkshopBackground())
         .navigationTitle("Lyrics")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {

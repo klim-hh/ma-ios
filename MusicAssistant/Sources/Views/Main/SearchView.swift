@@ -53,7 +53,7 @@ struct SearchView: View {
             .padding(.top, 8)
             .padding(.bottom, 120)
         }
-        .background(KlimPalette.bg(scheme).ignoresSafeArea())
+        .background(PixelWorkshopBackground())
         .navigationTitle("Suche")
         .searchable(text: $query, prompt: "Titel, Interpret, Album, Radio...")
         .onChange(of: query) { _, newValue in

@@ -97,16 +97,21 @@ struct NativeLyricsView: View {
                 return acc + piece
             }
             styled
-                .padding(.vertical, 4)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .pixelPanel(raised: true, accentBorder: true, rivets: false, padding: 6, notch: 3)
         } else {
             Text(line.text)
-                .font(.system(size: isActive ? 24 : 19, weight: isActive ? .heavy : .semibold))
+                .font(.system(size: isActive ? 22 : 18, weight: isActive ? .heavy : .semibold, design: isActive ? .monospaced : .default))
                 .foregroundColor(
                     isActive
                         ? KlimPalette.accent
                         : (isPast ? KlimPalette.muted(scheme).opacity(0.6) : KlimPalette.soft(scheme))
                 )
-                .padding(.vertical, isActive ? 4 : 0)
+                .padding(.horizontal, isActive ? 12 : 0)
+                .padding(.vertical, isActive ? 8 : 0)
+                .background(isActive ? KlimPalette.raised(scheme) : Color.clear)
+                .overlay(isActive ? Rectangle().stroke(KlimPalette.accent, lineWidth: 1.5) : nil)
         }
     }
 }

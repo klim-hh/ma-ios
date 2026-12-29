@@ -24,16 +24,30 @@ struct ArtworkView: View {
                     .resizable()
                     .scaledToFill()
             } else {
-                Image(systemName: fallbackSymbol)
-                    .font(.system(size: max(14, size * 0.34), weight: .semibold))
-                    .foregroundColor(KlimPalette.muted(scheme))
+                PixelSpriteView(
+                    glyph: fallbackSymbol.contains("radio") ? .cassette : .vinyl,
+                    size: max(20, size * 0.5),
+                    primary: KlimPalette.lineStrong(scheme),
+                    highlight: KlimPalette.soft(scheme),
+                    accent: KlimPalette.accent
+                )
             }
         }
         .frame(width: size, height: size)
         .clipShape(KlimNotchShape(notch: notch))
         .overlay(
             KlimNotchShape(notch: notch)
-                .stroke(KlimPalette.line(scheme), lineWidth: 1)
+                .stroke(KlimPalette.lineStrong(scheme), lineWidth: 2)
+        )
+        .overlay(
+            KlimNotchShape(notch: notch)
+                .stroke(KlimPalette.ink.opacity(0.6), lineWidth: 1)
+                .padding(1)
+        )
+        .background(
+            KlimNotchShape(notch: notch)
+                .fill(Color.black.opacity(scheme == .dark ? 0.65 : 0.22))
+                .offset(x: 3, y: 3)
         )
         .task(id: url?.absoluteString ?? "") {
             guard let targetURL = url else {

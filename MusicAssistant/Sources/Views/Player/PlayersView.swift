@@ -33,7 +33,7 @@ struct PlayersView: View {
             .padding(.top, 10)
             .padding(.bottom, 120)
         }
-        .background(KlimPalette.bg(scheme).ignoresSafeArea())
+        .background(PixelWorkshopBackground())
         .navigationTitle("Player & Gruppen")
         .refreshable {
             await appState.loadInitialData()
@@ -126,15 +126,15 @@ struct PlayersView: View {
                             .foregroundColor(muted ? KlimPalette.bad(scheme) : KlimPalette.soft(scheme))
                             .frame(width: 28)
                     }
-                    Slider(
+                    PixelSlider(
                         value: Binding(
                             get: { vol },
                             set: { appState.setVolume(playerId: player.playerId, level: Int(round($0))) }
                         ),
-                        in: 0...100,
-                        step: 1
+                        range: 0...100,
+                        step: 1,
+                        tint: muted ? KlimPalette.bad(scheme) : KlimPalette.accent
                     )
-                    .tint(KlimPalette.accent)
                     Text("\(Int(round(vol)))%")
                         .font(.system(size: 11, weight: .bold, design: .monospaced))
                         .foregroundColor(KlimPalette.muted(scheme))
@@ -218,12 +218,10 @@ struct SendspinCardView: View {
                     .font(.system(size: 14, weight: .bold))
                     .foregroundColor(KlimPalette.text(scheme))
                 Spacer()
-                Toggle("", isOn: Binding(
+                PixelToggle(isOn: Binding(
                     get: { sp.isEnabled },
                     set: { appState.setSendspinEnabled($0) }
                 ))
-                .labelsHidden()
-                .tint(KlimPalette.accent)
             }
             HStack {
                 Text("Status: \(sp.state.label)")

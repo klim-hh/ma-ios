@@ -23,7 +23,7 @@ struct HomeView: View {
             .padding(.top, 10)
             .padding(.bottom, 120)
         }
-        .background(KlimPalette.bg(scheme).ignoresSafeArea())
+        .background(PixelWorkshopBackground())
         .navigationTitle("Music Assistant")
         .navigationBarTitleDisplayMode(.large)
         .toolbar {
@@ -31,8 +31,7 @@ struct HomeView: View {
                 Button {
                     appState.showSettings = true
                 } label: {
-                    Image(systemName: "gearshape.fill")
-                        .foregroundColor(KlimPalette.soft(scheme))
+                    PixelSpriteView(glyph: .settings, size: 22, primary: KlimPalette.soft(scheme), highlight: KlimPalette.text(scheme), accent: KlimPalette.accent)
                 }
             }
         }
@@ -129,40 +128,39 @@ struct HomeView: View {
     private var quickActionsRow: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 10) {
-                quickTile(icon: "sparkles.tv.fill", title: "59 Effekte", subtitle: "Lyrics Stage") {
+                quickTile(glyph: .stage, title: "59 EFFEKTE", subtitle: "Lyrics Stage") {
                     appState.showLyricsStage = true
                 }
-                quickTile(icon: "slider.vertical.3", title: "DSP Studio", subtitle: "EQ & FX") {
+                quickTile(glyph: .dsp, title: "DSP STUDIO", subtitle: "EQ & FX") {
                     appState.activeTab = .dsp
                 }
-                quickTile(icon: "text.quote", title: "Lyrics", subtitle: "Wort-Sync") {
+                quickTile(glyph: .lyrics, title: "LYRICS", subtitle: "Wort-Sync") {
                     appState.showLyricsSheet = true
                 }
-                quickTile(icon: "list.bullet", title: "Queue", subtitle: "\(appState.activeQueue?.items ?? 0) Titel") {
+                quickTile(glyph: .queue, title: "QUEUE", subtitle: "\(appState.activeQueue?.items ?? 0) Titel") {
                     appState.showQueueSheet = true
                 }
-                quickTile(icon: "hifispeaker.2.fill", title: "Player", subtitle: "\(appState.availablePlayers.count) online") {
+                quickTile(glyph: .players, title: "PLAYER", subtitle: "\(appState.availablePlayers.count) online") {
                     appState.activeTab = .players
                 }
             }
+            .padding(.bottom, 6)
         }
     }
 
-    private func quickTile(icon: String, title: String, subtitle: String, action: @escaping () -> Void) -> some View {
+    private func quickTile(glyph: PixelGlyph, title: String, subtitle: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             VStack(alignment: .leading, spacing: 6) {
-                Image(systemName: icon)
-                    .font(.system(size: 18, weight: .bold))
-                    .foregroundColor(KlimPalette.accent)
+                PixelSpriteView(glyph: glyph, size: 22, primary: KlimPalette.text(scheme), highlight: Color.white, accent: KlimPalette.accent)
                 Text(title)
-                    .font(.system(size: 13, weight: .bold))
+                    .font(.system(size: 11, weight: .heavy, design: .monospaced))
                     .foregroundColor(KlimPalette.text(scheme))
                 Text(subtitle)
-                    .font(.system(size: 10, design: .monospaced))
+                    .font(.system(size: 9, design: .monospaced))
                     .foregroundColor(KlimPalette.muted(scheme))
             }
-            .frame(width: 108, alignment: .leading)
-            .klimCard(raised: true, padding: 12)
+            .frame(width: 110, alignment: .leading)
+            .pixelPanel(raised: true, rivets: true, padding: 10, notch: 3)
         }
         .buttonStyle(.plain)
     }

@@ -140,20 +140,13 @@ struct KlimNotchShape: Shape {
 }
 
 struct KlimCardModifier: ViewModifier {
-    @Environment(\.colorScheme) private var scheme
     var raised: Bool = false
     var padding: CGFloat = 14
     var notch: CGFloat = 4
 
     func body(content: Content) -> some View {
         content
-            .padding(padding)
-            .background(raised ? KlimPalette.raised(scheme) : KlimPalette.surface(scheme))
-            .clipShape(KlimNotchShape(notch: notch))
-            .overlay(
-                KlimNotchShape(notch: notch)
-                    .stroke(KlimPalette.line(scheme), lineWidth: 1)
-            )
+            .pixelPanel(raised: raised, accentBorder: false, rivets: true, padding: padding, notch: notch)
     }
 }
 
@@ -168,18 +161,28 @@ struct KlimPrimaryButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: compact ? 13 : 15, weight: .bold))
+            .font(.system(size: compact ? 12 : 14, weight: .heavy, design: .monospaced))
             .foregroundColor(KlimPalette.ink)
             .padding(.horizontal, compact ? 12 : 18)
             .padding(.vertical, compact ? 8 : 12)
-            .background(configuration.isPressed ? KlimPalette.accentHover : KlimPalette.accent)
+            .background(
+                ZStack {
+                    configuration.isPressed ? KlimPalette.accentHover : KlimPalette.accent
+                    VStack {
+                        Rectangle().fill(Color.white.opacity(0.32)).frame(height: 2)
+                        Spacer()
+                        Rectangle().fill(Color.black.opacity(0.32)).frame(height: configuration.isPressed ? 1 : 3)
+                    }
+                }
+            )
             .clipShape(KlimNotchShape(notch: 3))
-            .overlay(alignment: .bottom) {
-                Rectangle()
-                    .fill(Color.black.opacity(0.28))
-                    .frame(height: configuration.isPressed ? 1 : 3)
-            }
-            .offset(y: configuration.isPressed ? 1 : 0)
+            .overlay(KlimNotchShape(notch: 3).stroke(KlimPalette.ink, lineWidth: 1.5))
+            .background(
+                KlimNotchShape(notch: 3)
+                    .fill(Color.black.opacity(configuration.isPressed ? 0.25 : 0.72))
+                    .offset(x: configuration.isPressed ? 1 : 3, y: configuration.isPressed ? 1 : 3)
+            )
+            .offset(x: configuration.isPressed ? 2 : 0, y: configuration.isPressed ? 2 : 0)
     }
 }
 
@@ -190,16 +193,31 @@ struct KlimSecondaryButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: compact ? 12 : 14, weight: .semibold))
+            .font(.system(size: compact ? 11 : 13, weight: .bold, design: .monospaced))
             .foregroundColor(active ? KlimPalette.accentText(scheme) : KlimPalette.text(scheme))
             .padding(.horizontal, compact ? 10 : 14)
             .padding(.vertical, compact ? 7 : 10)
-            .background(active ? KlimPalette.tint(scheme) : (configuration.isPressed ? KlimPalette.hover(scheme) : KlimPalette.raised(scheme)))
+            .background(
+                ZStack {
+                    active ? KlimPalette.tint(scheme) : (configuration.isPressed ? KlimPalette.hover(scheme) : KlimPalette.raised(scheme))
+                    VStack {
+                        Rectangle().fill(Color.white.opacity(scheme == .dark ? 0.12 : 0.55)).frame(height: 2)
+                        Spacer()
+                        Rectangle().fill(Color.black.opacity(scheme == .dark ? 0.35 : 0.12)).frame(height: 2)
+                    }
+                }
+            )
             .clipShape(KlimNotchShape(notch: 3))
             .overlay(
                 KlimNotchShape(notch: 3)
-                    .stroke(active ? KlimPalette.accent : KlimPalette.lineStrong(scheme), lineWidth: 1)
+                    .stroke(active ? KlimPalette.accent : KlimPalette.lineStrong(scheme), lineWidth: 1.5)
             )
+            .background(
+                KlimNotchShape(notch: 3)
+                    .fill(Color.black.opacity(scheme == .dark ? 0.55 : 0.18))
+                    .offset(x: configuration.isPressed ? 1 : 2, y: configuration.isPressed ? 1 : 2)
+            )
+            .offset(x: configuration.isPressed ? 1 : 0, y: configuration.isPressed ? 1 : 0)
     }
 }
 

@@ -47,7 +47,7 @@ struct DSPProFiltersView: View {
                     }
                 }
             }
-            Slider(
+            PixelSlider(
                 value: Binding(
                     get: { semi },
                     set: { v in
@@ -57,10 +57,10 @@ struct DSPProFiltersView: View {
                         }
                     }
                 ),
-                in: -12...12,
-                step: 0.25
+                range: -12...12,
+                step: 0.25,
+                tint: KlimPalette.accent
             )
-            .tint(KlimPalette.accent)
         }
         .klimCard()
     }
@@ -80,7 +80,7 @@ struct DSPProFiltersView: View {
                 }
                 .buttonStyle(KlimSecondaryButtonStyle(compact: true))
             }
-            Slider(
+            PixelSlider(
                 value: Binding(
                     get: { width },
                     set: { v in
@@ -90,10 +90,10 @@ struct DSPProFiltersView: View {
                         }
                     }
                 ),
-                in: 0...2,
-                step: 0.05
+                range: 0...2,
+                step: 0.05,
+                tint: KlimPalette.info(scheme)
             )
-            .tint(KlimPalette.info(scheme))
         }
         .klimCard()
     }
@@ -149,24 +149,30 @@ struct DSPProFiltersView: View {
 
     // MARK: High / Low Pass
 
+    private enum PassMode: String, CaseIterable, Identifiable {
+        case highPass = "high_pass"
+        case lowPass = "low_pass"
+        var id: String { rawValue }
+        var label: String { self == .highPass ? "High-Pass" : "Low-Pass" }
+    }
+
     private var crossoverCard: some View {
         let f = filterDict("high_low_pass")
         let enabled = f["enabled"]?.boolValue ?? false
-        let mode = f["mode"]?.stringValue ?? "high_pass"
+        let mode = PassMode(rawValue: f["mode"]?.stringValue ?? "high_pass") ?? .highPass
         let freq = f["frequency"]?.doubleValue ?? 80
         let slope = f["slope"]?.intValue ?? 12
 
         return VStack(alignment: .leading, spacing: 8) {
             filterHeader("High-/Low-Pass", type: "high_low_pass", enabled: enabled)
             HStack {
-                Picker("Modus", selection: Binding(
-                    get: { mode },
-                    set: { m in updateFilter("high_low_pass", immediate: true) { $0["mode"] = .string(m) } }
-                )) {
-                    Text("High-Pass").tag("high_pass")
-                    Text("Low-Pass").tag("low_pass")
-                }
-                .pickerStyle(.segmented)
+                PixelSegmentedControl(
+                    options: PassMode.allCases,
+                    selection: Binding(
+                        get: { mode },
+                        set: { m in updateFilter("high_low_pass", immediate: true) { $0["mode"] = .string(m.rawValue) } }
+                    )
+                ) { $0.label }
 
                 Picker("Flanke", selection: Binding(
                     get: { slope },
@@ -246,12 +252,10 @@ struct DSPProFiltersView: View {
                 .tracking(0.8)
                 .foregroundColor(KlimPalette.text(scheme))
             Spacer()
-            Toggle("", isOn: Binding(
+            PixelToggle(isOn: Binding(
                 get: { enabled },
                 set: { on in updateFilter(type, immediate: true) { $0["enabled"] = .bool(on) } }
             ))
-            .labelsHidden()
-            .tint(KlimPalette.accent)
         }
     }
 
@@ -273,12 +277,12 @@ struct DSPProFiltersView: View {
                     .font(.system(size: 11, weight: .bold, design: .monospaced))
                     .foregroundColor(KlimPalette.accentText(scheme))
             }
-            Slider(
+            PixelSlider(
                 value: Binding(get: { val }, set: { onChange($0) }),
-                in: range,
-                step: step
+                range: range,
+                step: step,
+                tint: KlimPalette.accent
             )
-            .tint(KlimPalette.accent)
         }
     }
 }

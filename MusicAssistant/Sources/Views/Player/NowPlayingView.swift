@@ -12,28 +12,28 @@ struct NowPlayingView: View {
 
     var body: some View {
         ZStack {
-            KlimPalette.bg(scheme).ignoresSafeArea()
+            PixelWorkshopBackground()
             if let cover = appState.currentCoverImage {
                 Image(uiImage: cover)
                     .resizable()
                     .scaledToFill()
-                    .blur(radius: 56)
-                    .opacity(scheme == .dark ? 0.24 : 0.14)
+                    .blur(radius: 60)
+                    .opacity(scheme == .dark ? 0.16 : 0.10)
                     .ignoresSafeArea()
             }
 
             ScrollView {
-                VStack(spacing: 18) {
+                VStack(spacing: 16) {
                     topHandleBar
-                    artworkBlock
+                    artworkDeckBlock
                     titleBlock
                     seekBlock
                     transportBlock
                     volumeBlock
                     actionDock
                 }
-                .padding(.horizontal, 18)
-                .padding(.bottom, 28)
+                .padding(.horizontal, 16)
+                .padding(.bottom, 30)
             }
         }
         .onAppear {
@@ -51,16 +51,21 @@ struct NowPlayingView: View {
             Button {
                 dismiss()
             } label: {
-                Image(systemName: "chevron.down")
-                    .font(.system(size: 16, weight: .bold))
-                    .foregroundColor(KlimPalette.soft(scheme))
-                    .frame(width: 36, height: 36)
+                Text("▼")
+                    .font(.system(size: 13, weight: .heavy, design: .monospaced))
+                    .foregroundColor(KlimPalette.text(scheme))
+                    .frame(width: 34, height: 34)
+                    .background(KlimPalette.raised(scheme))
+                    .overlay(Rectangle().stroke(KlimPalette.lineStrong(scheme), lineWidth: 1.5))
             }
             Spacer()
             VStack(spacing: 2) {
-                Text((appState.selectedPlayer?.name ?? "PLAYER").uppercased())
-                    .font(.system(size: 11, weight: .bold, design: .monospaced))
-                    .foregroundColor(KlimPalette.text(scheme))
+                HStack(spacing: 6) {
+                    KlimStatusLamp(state: appState.isPlaying ? .ok : .warn, size: 7)
+                    Text((appState.selectedPlayer?.name ?? "PLAYER").uppercased())
+                        .font(.system(size: 11, weight: .heavy, design: .monospaced))
+                        .foregroundColor(KlimPalette.text(scheme))
+                }
                 if let badge = appState.currentItem?.streamDetails?.audioFormat?.badgeText, !badge.isEmpty {
                     Text(badge)
                         .font(.system(size: 9, weight: .bold, design: .monospaced))
@@ -72,35 +77,44 @@ struct NowPlayingView: View {
                 dismiss()
                 appState.activeTab = .players
             } label: {
-                Image(systemName: "hifispeaker.2")
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundColor(KlimPalette.soft(scheme))
-                    .frame(width: 36, height: 36)
+                PixelSpriteView(glyph: .players, size: 18, primary: KlimPalette.soft(scheme), highlight: KlimPalette.text(scheme), accent: KlimPalette.accent)
+                    .frame(width: 34, height: 34)
+                    .background(KlimPalette.raised(scheme))
+                    .overlay(Rectangle().stroke(KlimPalette.lineStrong(scheme), lineWidth: 1.5))
             }
         }
-        .padding(.top, 8)
+        .padding(.top, 10)
     }
 
-    private var artworkBlock: some View {
-        ArtworkView(image: appState.currentItem?.bestImage, size: 286, notch: 8)
-            .shadow(color: .black.opacity(0.55), radius: 22, y: 12)
-            .padding(.vertical, 6)
+    private var artworkDeckBlock: some View {
+        ZStack(alignment: .trailing) {
+            PixelVinylDisc(isPlaying: appState.isPlaying, size: 196)
+                .offset(x: 24)
+                .opacity(0.95)
+            HStack {
+                ArtworkView(image: appState.currentItem?.bestImage, size: 204, notch: 5)
+                Spacer(minLength: 48)
+            }
+        }
+        .padding(.vertical, 12)
+        .padding(.horizontal, 12)
+        .pixelPanel(raised: false, accentBorder: appState.isPlaying, rivets: true, padding: 12, notch: 5)
     }
 
     private var titleBlock: some View {
         HStack(alignment: .center, spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(appState.currentItem?.displayTitle ?? "Nichts aktiv")
-                    .font(.system(size: 21, weight: .heavy))
+                Text(appState.currentItem?.displayTitle ?? "NICHTS AKTIV")
+                    .font(.system(size: 19, weight: .heavy, design: .monospaced))
                     .foregroundColor(KlimPalette.text(scheme))
                     .lineLimit(2)
                 Text(appState.currentItem?.displayArtist ?? "")
-                    .font(.system(size: 15, weight: .medium))
-                    .foregroundColor(KlimPalette.soft(scheme))
+                    .font(.system(size: 13, weight: .bold, design: .monospaced))
+                    .foregroundColor(KlimPalette.accentText(scheme))
                     .lineLimit(1)
                 if let album = appState.currentItem?.displayAlbum, !album.isEmpty {
-                    Text(album)
-                        .font(.system(size: 12))
+                    Text(album.uppercased())
+                        .font(.system(size: 10, design: .monospaced))
                         .foregroundColor(KlimPalette.muted(scheme))
                         .lineLimit(1)
                 }
@@ -110,17 +124,19 @@ struct NowPlayingView: View {
                 Button {
                     appState.toggleFavorite(item: media)
                 } label: {
-                    Image(systemName: media.favorite ? "heart.fill" : "heart")
-                        .font(.system(size: 20, weight: .bold))
-                        .foregroundColor(media.favorite ? KlimPalette.accent : KlimPalette.soft(scheme))
-                        .frame(width: 44, height: 44)
-                        .background(KlimPalette.raised(scheme))
-                        .clipShape(KlimNotchShape(notch: 3))
-                        .overlay(KlimNotchShape(notch: 3).stroke(KlimPalette.line(scheme), lineWidth: 1))
+                    PixelSpriteView(
+                        glyph: media.favorite ? .heartFull : .heart,
+                        size: 22,
+                        primary: KlimPalette.soft(scheme),
+                        highlight: KlimPalette.text(scheme),
+                        accent: KlimPalette.accent
+                    )
+                    .frame(width: 44, height: 44)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(KlimSecondaryButtonStyle(active: media.favorite, compact: true))
             }
         }
+        .pixelPanel(raised: false, rivets: false, padding: 12, notch: 3)
     }
 
     private var seekBlock: some View {
@@ -129,12 +145,13 @@ struct NowPlayingView: View {
             let shownTime = isDraggingSeek ? dragSeekValue : appState.currentElapsedTime(at: context.date)
 
             VStack(spacing: 6) {
-                Slider(
+                PixelSlider(
                     value: Binding(
                         get: { min(duration, max(0, shownTime)) },
                         set: { dragSeekValue = $0 }
                     ),
-                    in: 0...duration,
+                    range: 0...duration,
+                    tint: KlimPalette.accent,
                     onEditingChanged: { editing in
                         isDraggingSeek = editing
                         if !editing {
@@ -142,66 +159,79 @@ struct NowPlayingView: View {
                         }
                     }
                 )
-                .tint(KlimPalette.accent)
 
                 HStack {
                     Text(formatDuration(shownTime))
                     Spacer()
                     Text("-\(formatDuration(max(0, duration - shownTime)))")
                 }
-                .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                .font(.system(size: 11, weight: .bold, design: .monospaced))
                 .foregroundColor(KlimPalette.muted(scheme))
             }
+            .pixelPanel(raised: true, rivets: false, padding: 10, notch: 3)
         }
     }
 
     private var transportBlock: some View {
         let q = appState.activeQueue
-        return HStack(spacing: 16) {
+        return HStack(spacing: 10) {
             Button {
                 appState.toggleShuffle()
             } label: {
-                Image(systemName: "shuffle")
-                    .font(.system(size: 16, weight: .bold))
-                    .foregroundColor(q?.shuffleEnabled == true ? KlimPalette.accent : KlimPalette.muted(scheme))
-                    .frame(width: 42, height: 42)
+                PixelSpriteView(
+                    glyph: .shuffle,
+                    size: 18,
+                    primary: q?.shuffleEnabled == true ? KlimPalette.accent : KlimPalette.muted(scheme),
+                    highlight: q?.shuffleEnabled == true ? Color.white : KlimPalette.soft(scheme),
+                    accent: KlimPalette.accent
+                )
+                .frame(width: 36, height: 36)
             }
+            .buttonStyle(KlimSecondaryButtonStyle(active: q?.shuffleEnabled == true, compact: true))
 
             Button {
                 appState.previousTrack()
             } label: {
-                Image(systemName: "backward.fill")
-                    .font(.system(size: 24, weight: .bold))
-                    .foregroundColor(KlimPalette.text(scheme))
-                    .frame(width: 50, height: 50)
+                PixelSpriteView(glyph: .prev, size: 22, primary: KlimPalette.text(scheme), highlight: Color.white, accent: KlimPalette.accent)
+                    .frame(width: 44, height: 44)
             }
+            .buttonStyle(KlimSecondaryButtonStyle(compact: true))
 
             Button {
                 appState.togglePlayPause()
             } label: {
-                Image(systemName: appState.isPlaying ? "pause.fill" : "play.fill")
-                    .font(.system(size: 28, weight: .bold))
-                    .frame(width: 72, height: 64)
+                PixelSpriteView(
+                    glyph: appState.isPlaying ? .pause : .play,
+                    size: 26,
+                    primary: KlimPalette.ink,
+                    highlight: Color.white,
+                    accent: KlimPalette.ink
+                )
+                .frame(width: 58, height: 46)
             }
-            .buttonStyle(KlimPrimaryButtonStyle())
+            .buttonStyle(KlimPrimaryButtonStyle(compact: true))
 
             Button {
                 appState.nextTrack()
             } label: {
-                Image(systemName: "forward.fill")
-                    .font(.system(size: 24, weight: .bold))
-                    .foregroundColor(KlimPalette.text(scheme))
-                    .frame(width: 50, height: 50)
+                PixelSpriteView(glyph: .next, size: 22, primary: KlimPalette.text(scheme), highlight: Color.white, accent: KlimPalette.accent)
+                    .frame(width: 44, height: 44)
             }
+            .buttonStyle(KlimSecondaryButtonStyle(compact: true))
 
             Button {
                 appState.cycleRepeat()
             } label: {
-                Image(systemName: q?.repeatMode.symbolName ?? "repeat")
-                    .font(.system(size: 16, weight: .bold))
-                    .foregroundColor((q?.repeatMode ?? .off) != .off ? KlimPalette.accent : KlimPalette.muted(scheme))
-                    .frame(width: 42, height: 42)
+                PixelSpriteView(
+                    glyph: .repeatAll,
+                    size: 18,
+                    primary: (q?.repeatMode ?? .off) != .off ? KlimPalette.accent : KlimPalette.muted(scheme),
+                    highlight: (q?.repeatMode ?? .off) != .off ? Color.white : KlimPalette.soft(scheme),
+                    accent: q?.repeatMode == .one ? KlimPalette.ok(scheme) : KlimPalette.accent
+                )
+                .frame(width: 36, height: 36)
             }
+            .buttonStyle(KlimSecondaryButtonStyle(active: (q?.repeatMode ?? .off) != .off, compact: true))
         }
     }
 
@@ -213,15 +243,22 @@ struct NowPlayingView: View {
                 Button {
                     appState.toggleMute(playerId: player.playerId)
                 } label: {
-                    Image(systemName: muted ? "speaker.slash.fill" : "speaker.wave.2.fill")
-                        .font(.system(size: 15, weight: .bold))
-                        .foregroundColor(muted ? KlimPalette.bad(scheme) : KlimPalette.soft(scheme))
-                        .frame(width: 32, height: 32)
+                    PixelSpriteView(
+                        glyph: muted ? .mute : .speaker,
+                        size: 20,
+                        primary: muted ? KlimPalette.bad(scheme) : KlimPalette.soft(scheme),
+                        highlight: KlimPalette.text(scheme),
+                        accent: muted ? KlimPalette.bad(scheme) : KlimPalette.accent
+                    )
+                    .frame(width: 32, height: 30)
                 }
-                Slider(
+                .buttonStyle(.plain)
+
+                PixelSlider(
                     value: $localVolume,
-                    in: 0...100,
+                    range: 0...100,
                     step: 1,
+                    tint: muted ? KlimPalette.bad(scheme) : KlimPalette.info(scheme),
                     onEditingChanged: { editing in
                         isDraggingVolume = editing
                         if !editing {
@@ -229,41 +266,41 @@ struct NowPlayingView: View {
                         }
                     }
                 )
-                .tint(KlimPalette.accent)
                 .onChange(of: localVolume) { _, val in
                     if isDraggingVolume {
                         appState.setVolume(playerId: player.playerId, level: Int(round(val)))
                     }
                 }
+
                 Text("\(Int(round(localVolume)))%")
-                    .font(.system(size: 11, weight: .bold, design: .monospaced))
-                    .foregroundColor(KlimPalette.muted(scheme))
+                    .font(.system(size: 11, weight: .heavy, design: .monospaced))
+                    .foregroundColor(KlimPalette.accentText(scheme))
                     .frame(width: 38, alignment: .trailing)
             }
-            .klimCard(raised: true, padding: 10)
+            .pixelPanel(raised: true, rivets: false, padding: 10, notch: 3)
         )
     }
 
     private var actionDock: some View {
         VStack(spacing: 10) {
             HStack(spacing: 8) {
-                dockButton(icon: "sparkles.tv.fill", label: "59 Effekte", highlight: true) {
+                dockButton(glyph: .stage, label: "59 FX", highlight: true) {
                     dismiss()
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
                         appState.showLyricsStage = true
                     }
                 }
-                dockButton(icon: "text.quote", label: "Lyrics") {
+                dockButton(glyph: .lyrics, label: "LYRICS") {
                     dismiss()
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
                         appState.showLyricsSheet = true
                     }
                 }
-                dockButton(icon: "slider.vertical.3", label: "DSP") {
+                dockButton(glyph: .dsp, label: "DSP") {
                     dismiss()
                     appState.activeTab = .dsp
                 }
-                dockButton(icon: "list.bullet", label: "Queue") {
+                dockButton(glyph: .queue, label: "QUEUE") {
                     dismiss()
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
                         appState.showQueueSheet = true
@@ -276,35 +313,38 @@ struct NowPlayingView: View {
                     appState.toggleDontStopTheMusic()
                 } label: {
                     let active = appState.activeQueue?.dontStopTheMusicEnabled == true
-                    Label(active ? "Endlos-Radio: AN" : "Endlos-Radio: AUS", systemImage: "infinity")
-                        .frame(maxWidth: .infinity)
+                    HStack(spacing: 6) {
+                        KlimStatusLamp(state: active ? .ok : .idle, size: 7)
+                        Text(active ? "ENDLOS-RADIO: AN" : "ENDLOS-RADIO: AUS")
+                    }
+                    .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(KlimSecondaryButtonStyle(active: appState.activeQueue?.dontStopTheMusicEnabled == true, compact: true))
 
                 AirPlayButton()
                     .frame(width: 42, height: 36)
                     .background(KlimPalette.raised(scheme))
-                    .clipShape(KlimNotchShape(notch: 3))
-                    .overlay(KlimNotchShape(notch: 3).stroke(KlimPalette.lineStrong(scheme), lineWidth: 1))
+                    .overlay(Rectangle().stroke(KlimPalette.lineStrong(scheme), lineWidth: 1.5))
             }
         }
     }
 
-    private func dockButton(icon: String, label: String, highlight: Bool = false, action: @escaping () -> Void) -> some View {
+    private func dockButton(glyph: PixelGlyph, label: String, highlight: Bool = false, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             VStack(spacing: 5) {
-                Image(systemName: icon)
-                    .font(.system(size: 16, weight: .bold))
+                PixelSpriteView(
+                    glyph: glyph,
+                    size: 20,
+                    primary: highlight ? KlimPalette.accentText(scheme) : KlimPalette.soft(scheme),
+                    highlight: Color.white,
+                    accent: KlimPalette.accent
+                )
                 Text(label)
-                    .font(.system(size: 10, weight: .bold))
+                    .font(.system(size: 9, weight: .heavy, design: .monospaced))
             }
-            .foregroundColor(highlight ? KlimPalette.accentText(scheme) : KlimPalette.soft(scheme))
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 10)
-            .background(highlight ? KlimPalette.tint(scheme) : KlimPalette.raised(scheme))
-            .clipShape(KlimNotchShape(notch: 3))
-            .overlay(KlimNotchShape(notch: 3).stroke(highlight ? KlimPalette.accent : KlimPalette.line(scheme), lineWidth: 1))
+            .padding(.vertical, 8)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(KlimSecondaryButtonStyle(active: highlight, compact: true))
     }
 }

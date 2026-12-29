@@ -11,18 +11,18 @@ struct MiniPlayerBar: View {
             let elapsed = appState.currentElapsedTime(at: context.date)
             let progress = duration > 0 ? min(1, max(0, elapsed / duration)) : 0
 
-            VStack(spacing: 0) {
+            VStack(spacing: 6) {
                 HStack(spacing: 10) {
                     ArtworkView(image: item?.bestImage, size: 42, notch: 2)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(item?.displayTitle ?? "—")
-                            .font(.system(size: 13, weight: .bold))
+                            .font(.system(size: 12, weight: .heavy, design: .monospaced))
                             .foregroundColor(KlimPalette.text(scheme))
                             .lineLimit(1)
                         HStack(spacing: 5) {
                             KlimStatusLamp(state: appState.isPlaying ? .ok : .warn, size: 6)
-                            Text(appState.selectedPlayer?.name ?? "")
-                                .font(.system(size: 10, design: .monospaced))
+                            Text((appState.selectedPlayer?.name ?? "").uppercased())
+                                .font(.system(size: 9, weight: .bold, design: .monospaced))
                                 .foregroundColor(KlimPalette.muted(scheme))
                                 .lineLimit(1)
                         }
@@ -31,50 +31,43 @@ struct MiniPlayerBar: View {
                     Button {
                         appState.showLyricsStage = true
                     } label: {
-                        Image(systemName: "sparkles.tv")
-                            .font(.system(size: 15, weight: .semibold))
-                            .foregroundColor(KlimPalette.accentText(scheme))
-                            .frame(width: 34, height: 34)
+                        PixelSpriteView(glyph: .stage, size: 18, primary: KlimPalette.soft(scheme), highlight: KlimPalette.text(scheme), accent: KlimPalette.accent)
+                            .frame(width: 32, height: 32)
+                            .background(KlimPalette.raised(scheme))
+                            .overlay(Rectangle().stroke(KlimPalette.lineStrong(scheme), lineWidth: 1))
                     }
                     .buttonStyle(.plain)
 
                     Button {
                         appState.togglePlayPause()
                     } label: {
-                        Image(systemName: appState.isPlaying ? "pause.fill" : "play.fill")
-                            .font(.system(size: 16, weight: .bold))
-                            .foregroundColor(KlimPalette.text(scheme))
-                            .frame(width: 36, height: 36)
+                        PixelSpriteView(
+                            glyph: appState.isPlaying ? .pause : .play,
+                            size: 16,
+                            primary: KlimPalette.ink,
+                            highlight: Color.white,
+                            accent: KlimPalette.ink
+                        )
+                        .frame(width: 34, height: 32)
+                        .background(KlimPalette.accent)
+                        .overlay(Rectangle().stroke(KlimPalette.ink, lineWidth: 1.5))
                     }
                     .buttonStyle(.plain)
 
                     Button {
                         appState.nextTrack()
                     } label: {
-                        Image(systemName: "forward.fill")
-                            .font(.system(size: 14, weight: .bold))
-                            .foregroundColor(KlimPalette.soft(scheme))
-                            .frame(width: 32, height: 34)
+                        PixelSpriteView(glyph: .next, size: 16, primary: KlimPalette.soft(scheme), highlight: KlimPalette.text(scheme), accent: KlimPalette.accent)
+                            .frame(width: 30, height: 32)
+                            .background(KlimPalette.raised(scheme))
+                            .overlay(Rectangle().stroke(KlimPalette.lineStrong(scheme), lineWidth: 1))
                     }
                     .buttonStyle(.plain)
                 }
-                .padding(.horizontal, 10)
-                .padding(.vertical, 8)
 
-                GeometryReader { geo in
-                    ZStack(alignment: .leading) {
-                        Rectangle().fill(KlimPalette.line(scheme))
-                        Rectangle()
-                            .fill(KlimPalette.accent)
-                            .frame(width: geo.size.width * progress)
-                    }
-                }
-                .frame(height: 2)
+                PixelProgressBar(progress: progress, segments: 28, height: 5)
             }
-            .background(KlimPalette.surface(scheme).opacity(0.97))
-            .clipShape(KlimNotchShape(notch: 3))
-            .overlay(KlimNotchShape(notch: 3).stroke(KlimPalette.lineStrong(scheme), lineWidth: 1))
-            .shadow(color: .black.opacity(0.45), radius: 10, y: 4)
+            .pixelPanel(raised: false, accentBorder: appState.isPlaying, rivets: false, padding: 8, notch: 3)
             .contentShape(Rectangle())
             .onTapGesture {
                 appState.showNowPlaying = true

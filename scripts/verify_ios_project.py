@@ -242,6 +242,15 @@ def verify_swift(errors: list[str]) -> None:
     dups = {k: v for k, v in type_defs.items() if len(v) > 1}
     check(not dups, f"No duplicate top-level Swift types ({len(type_defs)} unique types; dups={dups})", errors)
 
+    # Verify Pixel-Art UI kit exists and is wired into MainTabView & NowPlayingView
+    pk = (SOURCES / "App/PixelArtKit.swift").read_text(encoding="utf-8")
+    for sym in ("PixelSpriteView", "PixelWorkshopBackground", "PixelPanelModifier", "PixelSlider", "PixelToggle", "PixelSegmentedControl", "PixelProgressBar", "PixelTabBar", "PixelVinylDisc"):
+        check(f"struct {sym}" in pk, f"PixelArtKit defines {sym}", errors)
+    mtv = (SOURCES / "Views/Main/MainTabView.swift").read_text(encoding="utf-8")
+    check("PixelTabBar" in mtv and '.toolbar(.hidden, for: .tabBar)' in mtv, "MainTabView uses custom PixelTabBar & hides default tab bar", errors)
+    lm = (SOURCES / "Models/LyricsModels.swift").read_text(encoding="utf-8")
+    check("static func align(" in lm, "LyricsModels implements Median+MAD align()", errors)
+
     # Check AppState references from Views
     appstate_txt = (SOURCES / "App/AppState.swift").read_text(encoding="utf-8")
     appstate_members = set(re.findall(r"(?:@Published\s+)?(?:var|let|func)\s+(\w+)", appstate_txt))

@@ -61,7 +61,7 @@ struct StudioFXView: View {
                 if state.busy {
                     ProgressView().tint(KlimPalette.accent)
                 }
-                Toggle("", isOn: Binding(
+                PixelToggle(isOn: Binding(
                     get: { state.enabled },
                     set: { on in
                         var next = state
@@ -70,8 +70,6 @@ struct StudioFXView: View {
                         Task { await appState.applyStudioFX(selectedFX) }
                     }
                 ))
-                .labelsHidden()
-                .tint(KlimPalette.accent)
             }
 
             if let note = selectedFX.note {
@@ -148,8 +146,7 @@ struct StudioFXView: View {
                     .font(.system(size: 11, weight: .bold, design: .monospaced))
                     .foregroundColor(KlimPalette.accentText(scheme))
             }
-            Slider(value: Binding(get: { value }, set: { onChange($0) }), in: range)
-                .tint(KlimPalette.accent)
+            PixelSlider(value: Binding(get: { value }, set: { onChange($0) }), range: range, tint: KlimPalette.accent)
         }
     }
 }

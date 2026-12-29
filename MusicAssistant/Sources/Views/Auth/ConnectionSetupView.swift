@@ -24,7 +24,7 @@ struct ConnectionSetupView: View {
 
     var body: some View {
         ZStack {
-            KlimPalette.bg(scheme).ignoresSafeArea()
+            PixelWorkshopBackground()
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
                     headerBlock
@@ -76,12 +76,10 @@ struct ConnectionSetupView: View {
             HStack(spacing: 10) {
                 ZStack {
                     Rectangle()
-                        .fill(KlimPalette.accent)
-                        .frame(width: 40, height: 40)
-                        .clipShape(KlimNotchShape(notch: 4))
-                    Image(systemName: "waveform.and.magnifyingglass")
-                        .font(.system(size: 19, weight: .bold))
-                        .foregroundColor(KlimPalette.ink)
+                        .fill(KlimPalette.raised(scheme))
+                        .frame(width: 48, height: 48)
+                        .overlay(Rectangle().stroke(KlimPalette.accent, lineWidth: 2))
+                    PixelSpriteView(glyph: .cassette, size: 32, primary: KlimPalette.text(scheme), highlight: Color.white, accent: KlimPalette.accent)
                 }
                 VStack(alignment: .leading, spacing: 2) {
                     Text("MUSIC ASSISTANT")
@@ -138,12 +136,7 @@ struct ConnectionSetupView: View {
     private var authCard: some View {
         VStack(alignment: .leading, spacing: 12) {
             KlimSectionHeader(title: "Anmeldung")
-            Picker("Anmeldemethode", selection: $authMode) {
-                ForEach(AuthMode.allCases) { mode in
-                    Text(mode.rawValue).tag(mode)
-                }
-            }
-            .pickerStyle(.segmented)
+            PixelSegmentedControl(options: AuthMode.allCases, selection: $authMode) { $0.rawValue }
 
             if authMode == .login {
                 TextField("Benutzername", text: $username)

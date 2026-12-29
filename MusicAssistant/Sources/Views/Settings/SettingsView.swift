@@ -24,7 +24,7 @@ struct SettingsView: View {
             }
             .padding(14)
         }
-        .background(KlimPalette.bg(scheme).ignoresSafeArea())
+        .background(PixelWorkshopBackground())
         .navigationTitle("Einstellungen")
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
@@ -81,12 +81,7 @@ struct SettingsView: View {
     private var appearanceCard: some View {
         VStack(alignment: .leading, spacing: 10) {
             KlimSectionHeader(title: "Design")
-            Picker("Farbschema", selection: $appState.themeMode) {
-                ForEach(AppThemeMode.allCases) { mode in
-                    Text(mode.label).tag(mode)
-                }
-            }
-            .pickerStyle(.segmented)
+            PixelSegmentedControl(options: AppThemeMode.allCases, selection: $appState.themeMode) { $0.label }
         }
         .klimCard()
     }
@@ -102,11 +97,13 @@ struct SettingsView: View {
                     .font(.system(size: 13, weight: .bold, design: .monospaced))
                     .foregroundColor(KlimPalette.accentText(scheme))
             }
-            Slider(value: $appState.lyricsOffset, in: -5...5, step: 0.1)
-                .tint(KlimPalette.accent)
-            Toggle("DSP Auto-Sync beim Ziehen", isOn: $appState.dspAutoSync)
-                .font(.system(size: 13))
-                .tint(KlimPalette.accent)
+            PixelSlider(value: $appState.lyricsOffset, range: -5...5, step: 0.1, tint: KlimPalette.accent)
+            HStack {
+                Text("DSP Auto-Sync beim Ziehen")
+                    .font(.system(size: 13))
+                Spacer()
+                PixelToggle(isOn: $appState.dspAutoSync)
+            }
         }
         .klimCard()
     }

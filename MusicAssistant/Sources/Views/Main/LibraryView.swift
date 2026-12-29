@@ -65,7 +65,7 @@ struct LibraryView: View {
                 .refreshable { await load(reset: true) }
             }
         }
-        .background(KlimPalette.bg(scheme).ignoresSafeArea())
+        .background(PixelWorkshopBackground())
         .navigationTitle("Mediathek")
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
