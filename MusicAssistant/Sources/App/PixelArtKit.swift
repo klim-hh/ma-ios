@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 // MARK: - 16-Bit Pixel-Art Sprite Icons
 
@@ -729,27 +730,127 @@ struct PixelSlider: View {
             }
             .frame(height: 30)
             .contentShape(Rectangle())
-            .highPriorityGesture(
-                DragGesture(minimumDistance: 0)
-                    .onChanged { gesture in
-                        if !isDragging {
-                            isDragging = true
-                            onEditingChanged?(true)
-                        }
-                        let ratio = max(0, min(1, Double((gesture.location.x - capW * 0.5) / usableW)))
-                        var next = range.lowerBound + ratio * (range.upperBound - range.lowerBound)
-                        if let step, step > 0 {
-                            next = (next / step).rounded() * step
-                        }
-                        value = max(range.lowerBound, min(range.upperBound, next))
-                    }
-                    .onEnded { _ in
-                        isDragging = false
-                        onEditingChanged?(false)
-                    }
+            .overlay(
+                PixelSliderPanOverlay(
+                    value: $value,
+                    range: range,
+                    step: step,
+                    capWidth: capW,
+                    isDragging: $isDragging,
+                    onEditingChanged: onEditingChanged
+                )
             )
         }
         .frame(height: 30)
+    }
+}
+
+private struct PixelSliderPanOverlay: UIViewRepresentable {
+    @Binding var value: Double
+    let range: ClosedRange<Double>
+    let step: Double?
+    let capWidth: CGFloat
+    @Binding var isDragging: Bool
+    let onEditingChanged: ((Bool) -> Void)?
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(parent: self)
+    }
+
+    func makeUIView(context: Context) -> UIView {
+        let view = UIView()
+        view.backgroundColor = .clear
+        view.isUserInteractionEnabled = true
+        let pan = UIPanGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.handlePan(_:)))
+        pan.maximumNumberOfTouches = 1
+        pan.cancelsTouchesInView = true
+        pan.delegate = context.coordinator
+        view.addGestureRecognizer(pan)
+        return view
+    }
+
+    func updateUIView(_ uiView: UIView, context: Context) {
+        context.coordinator.parent = self
+    }
+
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        var parent: PixelSliderPanOverlay
+        private var dragStartedOnCap = false
+        private var dragStartValue: Double = 0
+
+        init(parent: PixelSliderPanOverlay) {
+            self.parent = parent
+        }
+
+        func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+            guard let pan = gestureRecognizer as? UIPanGestureRecognizer,
+                  let view = pan.view else { return false }
+            let trackW = view.bounds.width
+            guard trackW > 0 else { return false }
+            let span = parent.range.upperBound - parent.range.lowerBound
+            guard span > 0 else { return false }
+
+            let vel = pan.velocity(in: view)
+            let loc = pan.location(in: view)
+            let usableW = max(1, trackW - parent.capWidth)
+            let norm = max(0, min(1, (parent.value - parent.range.lowerBound) / span))
+            let capCenterX = parent.capWidth * 0.5 + usableW * CGFloat(norm)
+            let startedOnCap = abs(loc.x - capCenterX) <= 28
+
+            let shouldBegin: Bool
+            if startedOnCap {
+                shouldBegin = abs(vel.x) > abs(vel.y) * 1.15 && abs(vel.x) > 10
+            } else {
+                shouldBegin = abs(vel.x) > abs(vel.y) * 1.5 && abs(vel.x) > 20
+            }
+
+            if shouldBegin {
+                dragStartedOnCap = startedOnCap
+                dragStartValue = parent.value
+            }
+            return shouldBegin
+        }
+
+        func gestureRecognizer(
+            _ gestureRecognizer: UIGestureRecognizer,
+            shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer
+        ) -> Bool {
+            false
+        }
+
+        @objc func handlePan(_ pan: UIPanGestureRecognizer) {
+            guard let view = pan.view else { return }
+            let trackW = max(1, view.bounds.width)
+            let usableW = max(1, trackW - parent.capWidth)
+            let span = parent.range.upperBound - parent.range.lowerBound
+            guard span > 0 else { return }
+
+            switch pan.state {
+            case .began:
+                parent.isDragging = true
+                Haptics.selection()
+                parent.onEditingChanged?(true)
+            case .changed:
+                var next: Double
+                if dragStartedOnCap {
+                    let loc = pan.location(in: view)
+                    let ratio = max(0, min(1, Double((loc.x - parent.capWidth * 0.5) / usableW)))
+                    next = parent.range.lowerBound + ratio * span
+                } else {
+                    let tx = pan.translation(in: view).x
+                    next = dragStartValue + Double(tx / usableW) * span
+                }
+                if let step = parent.step, step > 0 {
+                    next = (next / step).rounded() * step
+                }
+                parent.value = max(parent.range.lowerBound, min(parent.range.upperBound, next))
+            case .ended, .cancelled, .failed:
+                parent.isDragging = false
+                parent.onEditingChanged?(false)
+            default:
+                break
+            }
+        }
     }
 }
 

@@ -207,6 +207,7 @@ def verify_swift(errors: list[str]) -> None:
         "MediaPlayer": ["MPNowPlayingInfoCenter", "MPRemoteCommandCenter"],
         "Security": ["SecItemCopyMatching", "SecItemAdd"],
         "CryptoKit": ["Insecure.SHA1"],
+        "UIKit": ["UIPanGestureRecognizer", "UIGestureRecognizerDelegate", "UIViewRepresentable"],
     }
 
     bracket_errs: list[str] = []
@@ -265,6 +266,10 @@ def verify_swift(errors: list[str]) -> None:
     check("design: .monospaced" not in lv_body and ".monospaced" not in lv_body, "NativeLyricsView lineView uses proportional font (no monospace jump)", errors)
     stage_js_txt = (LYRICS_STAGE / "lyrics-stage.js").read_text(encoding="utf-8")
     check("this.W <= 460 && this.H > this.W ? 0.84 : 0.88" in stage_js_txt, "LyricsStage JS uses 0.84 max word width on narrow portrait iPhones", errors)
+
+    check("UIPanGestureRecognizer" in pk and "gestureRecognizerShouldBegin" in pk and "DragGesture(minimumDistance: 0)" not in pk, "PixelSlider uses scroll-safe UIPanGestureRecognizer (no DragGesture(minimumDistance: 0))", errors)
+    eqv = (SOURCES / "Views/DSP/EQCurveCanvasView.swift").read_text(encoding="utf-8")
+    check("UIPanGestureRecognizer" in eqv and "gestureRecognizerShouldBegin" in eqv and "DragGesture(minimumDistance: 0)" not in eqv, "EQCurveCanvasView uses hit-radius UIPanGestureRecognizer (no DragGesture(minimumDistance: 0))", errors)
 
     # Check AppState references from Views
     appstate_txt = (SOURCES / "App/AppState.swift").read_text(encoding="utf-8")

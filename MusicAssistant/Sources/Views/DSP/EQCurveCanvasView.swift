@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 struct EQCurveCanvasView: View {
     @EnvironmentObject private var appState: AppState
@@ -15,7 +16,6 @@ private struct EQCurveContentView: View {
     @Environment(\.colorScheme) private var scheme
 
     @State private var selectedBandIndex = 0
-    @State private var draggingBandIndex: Int?
     @State private var showRTA = true
 
     private var bands: [ParametricEQBand] {
@@ -72,14 +72,22 @@ private struct EQCurveContentView: View {
                     drawBandNodes(ctx: &ctx, size: size)
                 }
                 .contentShape(Rectangle())
-                .gesture(
-                    DragGesture(minimumDistance: 0)
-                        .onChanged { value in
-                            handleDrag(location: value.location, size: CGSize(width: w, height: h))
+                .overlay(
+                    EQCanvasTouchOverlay(
+                        nodePositions: bands.map { band in
+                            CGPoint(
+                                x: CGFloat(BiquadMath.freqToNormalized(band.frequency)) * w,
+                                y: dbToY(band.type.hasGain ? band.gain : 0, height: h)
+                            )
+                        },
+                        hitRadius: 34,
+                        onSelectBand: { idx in
+                            selectedBandIndex = idx
+                        },
+                        onMoveBand: { idx, loc in
+                            moveBand(index: idx, location: loc, size: CGSize(width: w, height: h))
                         }
-                        .onEnded { _ in
-                            draggingBandIndex = nil
-                        }
+                    )
                 )
             }
         }
@@ -210,28 +218,9 @@ private struct EQCurveContentView: View {
         return 15.0 - norm * 30.0
     }
 
-    private func handleDrag(location: CGPoint, size: CGSize) {
+    private func moveBand(index idx: Int, location: CGPoint, size: CGSize) {
         var list = bands
-        guard !list.isEmpty else { return }
-        let idx: Int
-        if let active = draggingBandIndex, list.indices.contains(active) {
-            idx = active
-        } else {
-            var best = 0
-            var bestDist = CGFloat.greatestFiniteMagnitude
-            for (i, b) in list.enumerated() {
-                let bx = CGFloat(BiquadMath.freqToNormalized(b.frequency)) * size.width
-                let by = dbToY(b.type.hasGain ? b.gain : 0, height: size.height)
-                let dist = hypot(location.x - bx, location.y - by)
-                if dist < bestDist {
-                    bestDist = dist
-                    best = i
-                }
-            }
-            idx = best
-            draggingBandIndex = idx
-            selectedBandIndex = idx
-        }
+        guard list.indices.contains(idx) else { return }
         let freq = BiquadMath.normalizedToFreq(Double(location.x / max(1, size.width)))
         list[idx].frequency = round(freq)
         if list[idx].type.hasGain {
@@ -451,6 +440,105 @@ private struct EQCurveContentView: View {
                     .foregroundColor(KlimPalette.accentText(scheme))
             }
             PixelSlider(value: value, range: range, step: step, tint: KlimPalette.accent)
+        }
+    }
+}
+
+private struct EQCanvasTouchOverlay: UIViewRepresentable {
+    let nodePositions: [CGPoint]
+    let hitRadius: CGFloat
+    let onSelectBand: (Int) -> Void
+    let onMoveBand: (Int, CGPoint) -> Void
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(parent: self)
+    }
+
+    func makeUIView(context: Context) -> UIView {
+        let view = UIView()
+        view.backgroundColor = .clear
+        view.isUserInteractionEnabled = true
+
+        let pan = UIPanGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.handlePan(_:)))
+        pan.maximumNumberOfTouches = 1
+        pan.cancelsTouchesInView = true
+        pan.delegate = context.coordinator
+        view.addGestureRecognizer(pan)
+
+        let tap = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.handleTap(_:)))
+        tap.cancelsTouchesInView = false
+        view.addGestureRecognizer(tap)
+
+        return view
+    }
+
+    func updateUIView(_ uiView: UIView, context: Context) {
+        context.coordinator.parent = self
+    }
+
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        var parent: EQCanvasTouchOverlay
+        private var activeBandIndex: Int?
+
+        init(parent: EQCanvasTouchOverlay) {
+            self.parent = parent
+        }
+
+        private func nearestBand(to point: CGPoint) -> (index: Int, distance: CGFloat)? {
+            guard !parent.nodePositions.isEmpty else { return nil }
+            var bestIdx = 0
+            var bestDist = CGFloat.greatestFiniteMagnitude
+            for (idx, pos) in parent.nodePositions.enumerated() {
+                let d = hypot(point.x - pos.x, point.y - pos.y)
+                if d < bestDist {
+                    bestDist = d
+                    bestIdx = idx
+                }
+            }
+            return (bestIdx, bestDist)
+        }
+
+        func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+            guard let pan = gestureRecognizer as? UIPanGestureRecognizer,
+                  let view = pan.view,
+                  let hit = nearestBand(to: pan.location(in: view)),
+                  hit.distance <= parent.hitRadius else {
+                return false
+            }
+            activeBandIndex = hit.index
+            parent.onSelectBand(hit.index)
+            Haptics.selection()
+            return true
+        }
+
+        func gestureRecognizer(
+            _ gestureRecognizer: UIGestureRecognizer,
+            shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer
+        ) -> Bool {
+            false
+        }
+
+        @objc func handlePan(_ pan: UIPanGestureRecognizer) {
+            guard let view = pan.view, let idx = activeBandIndex else { return }
+            switch pan.state {
+            case .changed:
+                parent.onMoveBand(idx, pan.location(in: view))
+            case .ended, .cancelled, .failed:
+                activeBandIndex = nil
+            default:
+                break
+            }
+        }
+
+        @objc func handleTap(_ tap: UITapGestureRecognizer) {
+            guard tap.state == .ended,
+                  let view = tap.view,
+                  let hit = nearestBand(to: tap.location(in: view)),
+                  hit.distance <= parent.hitRadius else {
+                return
+            }
+            parent.onSelectBand(hit.index)
+            Haptics.selection()
         }
     }
 }
