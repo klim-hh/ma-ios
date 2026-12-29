@@ -16,6 +16,8 @@ struct QueueView: View {
                     Text("\(q.items) Titel · \(q.displayName)")
                         .font(.system(size: 11, weight: .bold, design: .monospaced))
                         .foregroundColor(KlimPalette.muted(scheme))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
                     Spacer()
                     Button("Transfer") {
                         showTransferDialog = true

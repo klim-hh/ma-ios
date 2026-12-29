@@ -38,6 +38,13 @@ def pack_module(path: Path, done: dict[str, str]) -> None:
     code = EXPORT_RE.sub("", code)
     # Expose STYLES & GROUPS on app.js so window.__maStage.getInfo() reports exact metadata.
     if path.name == "app.js":
+        needle = "this.mw = this.vw * 0.88;"
+        assert needle in code, f"app.js: expected `{needle}` for narrow portrait iPhone patch"
+        code = code.replace(
+            needle,
+            "this.mw = this.vw * (this.W <= 460 && this.H > this.W ? 0.84 : 0.88);",
+            1,
+        )
         for extra in ("STYLES", "GROUPS", "COLORS", "FACES"):
             if extra not in names:
                 names.append(extra)
@@ -275,7 +282,7 @@ IOS_ADAPTER_JS = r"""
 """
 
 IOS_EXTRA_CSS = """
-/* iOS WKWebView safe-area & touch polish */
+/* iOS WKWebView safe-area, compact HUD & multi-iPhone typography polish */
 html, body {
   margin: 0;
   padding: 0;
@@ -295,21 +302,149 @@ html, body {
   width: 100vw;
   height: 100dvh;
 }
+#animated-lyrics [data-a="full"] {
+  display: none !important;
+}
+#animated-lyrics .kv-stage {
+  padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left);
+}
 #animated-lyrics .kv-top {
   padding-top: max(10px, env(safe-area-inset-top));
-  padding-left: max(12px, env(safe-area-inset-left));
-  padding-right: max(12px, env(safe-area-inset-right));
-}
-#animated-lyrics .kv-bot {
-  padding-bottom: max(12px, env(safe-area-inset-bottom));
+  padding-bottom: 8px;
   padding-left: max(10px, env(safe-area-inset-left));
   padding-right: max(10px, env(safe-area-inset-right));
 }
+#animated-lyrics .kv-bot {
+  padding-bottom: max(10px, env(safe-area-inset-bottom));
+  padding-left: max(10px, env(safe-area-inset-left));
+  padding-right: max(10px, env(safe-area-inset-right));
+  gap: 6px;
+}
 #animated-lyrics .kv-styles {
   -webkit-overflow-scrolling: touch;
+  gap: 6px;
 }
 #animated-lyrics .kv-btn {
-  min-height: 36px;
+  min-height: 34px;
+}
+#animated-lyrics .kv-rest {
+  padding: max(68px, calc(env(safe-area-inset-top) + 48px)) max(20px, calc(env(safe-area-inset-left) + 16px)) max(68px, calc(env(safe-area-inset-bottom) + 48px)) max(20px, calc(env(safe-area-inset-right) + 16px));
+  gap: clamp(10px, 2.2vh, 22px);
+}
+#animated-lyrics .kv-rest img {
+  width: min(46vw, 240px);
+  max-height: 30vh;
+}
+#animated-lyrics .kv-rest b {
+  font-size: clamp(20px, 6.2vw, 42px);
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  line-height: 1.12;
+}
+#animated-lyrics .kv-rest span {
+  font-size: clamp(14px, 3.8vw, 22px);
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+#animated-lyrics .kv-rest p {
+  font-size: clamp(13px, 3.4vw, 18px);
+  max-width: 34ch;
+  line-height: 1.45;
+}
+#animated-lyrics .kv-plain {
+  padding: max(84px, calc(env(safe-area-inset-top) + 64px)) max(20px, calc(env(safe-area-inset-left) + 16px)) max(96px, calc(env(safe-area-inset-bottom) + 72px)) max(20px, calc(env(safe-area-inset-right) + 16px));
+  font-size: clamp(17px, 4.6vw, 24px);
+  line-height: 1.55;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 700px) {
+  #animated-lyrics .kv-top {
+    gap: 6px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  #animated-lyrics .kv-tools {
+    order: 1;
+    width: 100%;
+    margin-left: 0;
+    gap: 4px;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    align-items: center;
+    -webkit-overflow-scrolling: touch;
+  }
+  #animated-lyrics .kv-tools::-webkit-scrollbar {
+    display: none;
+  }
+  #animated-lyrics .kv-top .kv-btn {
+    height: 32px;
+    min-height: 32px;
+    min-width: 30px;
+    padding: 0 7px;
+    font-size: 10.5px;
+    border-width: 1.5px;
+  }
+  #animated-lyrics .kv-top .kv-off {
+    height: 32px;
+    border-width: 1.5px;
+    flex: none;
+  }
+  #animated-lyrics .kv-top .kv-off .kv-btn {
+    height: 29px;
+    min-height: 29px;
+    min-width: 26px;
+    padding: 0;
+    font-size: 15px;
+    border: 0;
+  }
+  #animated-lyrics .kv-top .kv-off output {
+    min-width: 38px;
+    font-size: 10.5px;
+  }
+  #animated-lyrics .kv-top .kv-tools .kv-x {
+    margin-left: auto;
+    min-width: 32px;
+    padding: 0;
+  }
+  #animated-lyrics .kv-top .kv-btn .kv-svg {
+    font-size: 16px;
+  }
+  #animated-lyrics .kv-song {
+    order: 2;
+    flex-basis: 100%;
+    gap: 8px;
+  }
+  #animated-lyrics .kv-song img {
+    width: 32px;
+    height: 32px;
+  }
+  #animated-lyrics .kv-song b {
+    font-size: 13px;
+  }
+  #animated-lyrics .kv-song span {
+    font-size: 11.5px;
+  }
+  #animated-lyrics .kv-bot .kv-btn {
+    height: 34px;
+    min-height: 34px;
+    padding: 0 11px;
+    font-size: 12.5px;
+  }
+  #animated-lyrics .kv-groups .kv-btn {
+    font-size: 13px;
+    padding: 0 12px;
+  }
+}
+@media (max-width: 460px) and (orientation: portrait) {
+  #animated-lyrics .kv-plane,
+  #animated-lyrics .kv-page3,
+  #animated-lyrics .kv-m-cin-txt,
+  #animated-lyrics .kv-m-mag-words,
+  #animated-lyrics .kv-m-arc-txt {
+    overflow-wrap: break-word;
+  }
 }
 """
 

@@ -68,17 +68,21 @@ struct HomeView: View {
     }
 
     private var activePlayerHero: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
+        VStack(alignment: .leading, spacing: 11) {
+            HStack(spacing: 6) {
                 KlimStatusLamp(state: appState.isPlaying ? .ok : (appState.selectedPlayer != nil ? .warn : .idle))
                 Text((appState.selectedPlayer?.name ?? "KEIN PLAYER").uppercased())
                     .font(.system(size: 11, weight: .bold, design: .monospaced))
                     .foregroundColor(KlimPalette.soft(scheme))
-                Spacer()
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                Spacer(minLength: 6)
                 if let badge = appState.currentItem?.streamDetails?.audioFormat?.badgeText, !badge.isEmpty {
                     Text(badge)
-                        .font(.system(size: 10, weight: .bold, design: .monospaced))
+                        .font(.system(size: 9.5, weight: .bold, design: .monospaced))
                         .foregroundColor(KlimPalette.accentText(scheme))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
                         .padding(.horizontal, 6)
                         .padding(.vertical, 2)
                         .background(KlimPalette.tint(scheme))
@@ -87,32 +91,76 @@ struct HomeView: View {
             }
 
             if let item = appState.currentItem {
-                HStack(spacing: 12) {
-                    ArtworkView(image: item.bestImage, size: 68, notch: 3)
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(item.displayTitle)
-                            .font(.system(size: 17, weight: .bold))
-                            .foregroundColor(KlimPalette.text(scheme))
-                            .lineLimit(1)
-                        Text(item.displayArtist)
-                            .font(.system(size: 13))
+                VStack(spacing: 10) {
+                    HStack(spacing: 12) {
+                        ArtworkView(image: item.bestImage, size: 64, notch: 3)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(item.displayTitle)
+                                .font(.system(size: 16, weight: .bold))
+                                .foregroundColor(KlimPalette.text(scheme))
+                                .lineLimit(2)
+                                .minimumScaleFactor(0.85)
+                            Text(item.displayArtist)
+                                .font(.system(size: 13))
+                                .foregroundColor(KlimPalette.soft(scheme))
+                                .lineLimit(1)
+                            if appState.currentLyrics.found {
+                                Text(appState.currentLyrics.wordSynced ? "● Wort-Sync Lyrics bereit" : "● Lyrics bereit")
+                                    .font(.system(size: 10, weight: .bold, design: .monospaced))
+                                    .foregroundColor(KlimPalette.ok(scheme))
+                                    .lineLimit(1)
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+
+                        Button {
+                            Haptics.selection()
+                            appState.togglePlayPause()
+                        } label: {
+                            ZStack {
+                                KlimPalette.accent
+                                VStack {
+                                    Rectangle().fill(Color.white.opacity(0.32)).frame(height: 2)
+                                    Spacer()
+                                    Rectangle().fill(Color.black.opacity(0.32)).frame(height: 2)
+                                }
+                                PixelSpriteView(
+                                    glyph: appState.isPlaying ? .pause : .play,
+                                    size: 19,
+                                    primary: KlimPalette.ink,
+                                    highlight: Color.white,
+                                    accent: KlimPalette.ink
+                                )
+                            }
+                            .frame(width: 42, height: 42)
+                            .clipShape(KlimNotchShape(notch: 3))
+                            .overlay(KlimNotchShape(notch: 3).stroke(KlimPalette.ink, lineWidth: 1.5))
+                            .background(
+                                KlimNotchShape(notch: 3)
+                                    .fill(Color.black.opacity(0.65))
+                                    .offset(x: 2, y: 2)
+                            )
+                        }
+                        .buttonStyle(.plain)
+                    }
+
+                    TimelineView(.periodic(from: .now, by: 1.0)) { context in
+                        let duration = item.displayDuration
+                        let elapsed = appState.currentElapsedTime(at: context.date)
+                        let progress = duration > 0 ? min(1, max(0, elapsed / duration)) : 0
+                        VStack(spacing: 4) {
+                            PixelProgressBar(progress: progress, segments: 24, height: 4)
+                            HStack {
+                                Text(formatDuration(elapsed))
+                                    .monospacedDigit()
+                                Spacer()
+                                Text(duration > 0 ? formatDuration(duration) : "--:--")
+                                    .monospacedDigit()
+                            }
+                            .font(.system(size: 9.5, weight: .bold, design: .monospaced))
                             .foregroundColor(KlimPalette.muted(scheme))
-                            .lineLimit(1)
-                        if appState.currentLyrics.found {
-                            Text(appState.currentLyrics.wordSynced ? "● Wort-Sync Lyrics bereit" : "● Lyrics bereit")
-                                .font(.system(size: 10, weight: .bold, design: .monospaced))
-                                .foregroundColor(KlimPalette.ok(scheme))
                         }
                     }
-                    Spacer()
-                    Button {
-                        appState.togglePlayPause()
-                    } label: {
-                        Image(systemName: appState.isPlaying ? "pause.fill" : "play.fill")
-                            .font(.system(size: 18, weight: .bold))
-                            .frame(width: 44, height: 44)
-                    }
-                    .buttonStyle(KlimPrimaryButtonStyle(compact: true))
                 }
                 .contentShape(Rectangle())
                 .onTapGesture { appState.showNowPlaying = true }
@@ -155,9 +203,13 @@ struct HomeView: View {
                 Text(title)
                     .font(.system(size: 11, weight: .heavy, design: .monospaced))
                     .foregroundColor(KlimPalette.text(scheme))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
                 Text(subtitle)
                     .font(.system(size: 9, design: .monospaced))
                     .foregroundColor(KlimPalette.muted(scheme))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
             }
             .frame(width: 110, alignment: .leading)
             .pixelPanel(raised: true, rivets: true, padding: 10, notch: 3)
@@ -198,15 +250,22 @@ struct HomeView: View {
                 ArtworkView(image: item.bestImage, fallbackSymbol: item.mediaType.symbolName, size: 126, notch: 3)
                 if let uri = item.uri {
                     Button {
+                        Haptics.selection()
                         appState.playMedia(uris: [uri], option: .play, openNowPlaying: true)
                     } label: {
-                        Image(systemName: "play.fill")
-                            .font(.system(size: 12, weight: .bold))
-                            .foregroundColor(KlimPalette.ink)
-                            .frame(width: 30, height: 30)
-                            .background(KlimPalette.accent)
-                            .clipShape(KlimNotchShape(notch: 2))
+                        PixelSpriteView(
+                            glyph: .play,
+                            size: 14,
+                            primary: KlimPalette.ink,
+                            highlight: Color.white,
+                            accent: KlimPalette.ink
+                        )
+                        .frame(width: 30, height: 30)
+                        .background(KlimPalette.accent)
+                        .clipShape(KlimNotchShape(notch: 2))
+                        .overlay(KlimNotchShape(notch: 2).stroke(KlimPalette.ink, lineWidth: 1))
                     }
+                    .buttonStyle(.plain)
                     .padding(6)
                 }
             }

@@ -896,7 +896,8 @@ struct PixelTabBar: View {
                         Text(tab.title.uppercased())
                             .font(.system(size: 8.5, weight: .heavy, design: .monospaced))
                             .lineLimit(1)
-                            .minimumScaleFactor(0.7)
+                            .minimumScaleFactor(0.65)
+                            .padding(.horizontal, 2)
                             .foregroundColor(active ? KlimPalette.ink : KlimPalette.muted(scheme))
                     }
                     .frame(maxWidth: .infinity)

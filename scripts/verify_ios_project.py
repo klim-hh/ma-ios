@@ -251,6 +251,21 @@ def verify_swift(errors: list[str]) -> None:
     lm = (SOURCES / "Models/LyricsModels.swift").read_text(encoding="utf-8")
     check("static func align(" in lm, "LyricsModels implements Median+MAD align()", errors)
 
+    npv = (SOURCES / "Views/Player/NowPlayingView.swift").read_text(encoding="utf-8")
+    check("GeometryReader" in npv, "NowPlayingView uses GeometryReader for responsive iPhone sizing", errors)
+    check(
+        re.search(r"\.scaledToFill\(\)\s*\n\s*\.frame\(width:\s*w,\s*height:\s*h\)\s*\n\s*\.clipped\(\)", npv) is not None,
+        "NowPlayingView bounds scaledToFill() cover background with frame(w,h)+clipped()",
+        errors,
+    )
+    nlv = (SOURCES / "Views/Lyrics/NativeLyricsView.swift").read_text(encoding="utf-8")
+    check("GeometryReader" in nlv, "NativeLyricsView uses GeometryReader for responsive iPhone typography", errors)
+    lv_idx = nlv.find("private func lineView(")
+    lv_body = nlv[lv_idx:] if lv_idx >= 0 else nlv
+    check("design: .monospaced" not in lv_body and ".monospaced" not in lv_body, "NativeLyricsView lineView uses proportional font (no monospace jump)", errors)
+    stage_js_txt = (LYRICS_STAGE / "lyrics-stage.js").read_text(encoding="utf-8")
+    check("this.W <= 460 && this.H > this.W ? 0.84 : 0.88" in stage_js_txt, "LyricsStage JS uses 0.84 max word width on narrow portrait iPhones", errors)
+
     # Check AppState references from Views
     appstate_txt = (SOURCES / "App/AppState.swift").read_text(encoding="utf-8")
     appstate_members = set(re.findall(r"(?:@Published\s+)?(?:var|let|func)\s+(\w+)", appstate_txt))
@@ -269,20 +284,21 @@ def verify_swift(errors: list[str]) -> None:
 
 
 def verify_playwright(errors: list[str]) -> None:
-    print("\n3. Live Playwright Test of Offline LyricsStage (iPhone 390x844)")
+    print("\n3. Live Playwright Test of Offline LyricsStage (iPhone SE 375x667, 15/16 393x852, Pro Max 430x932)")
     if not PW_PYTHON.is_file():
         errors.append(f"Playwright Python not found at {PW_PYTHON}")
         print(f"  [FAIL] Missing {PW_PYTHON}")
         return
 
     code = r"""
-import functools, http.server, json, socketserver, threading, time
+import functools, http.server, json, socketserver, threading
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 stage_dir = Path(r"__STAGE_DIR__")
 shot_out = Path(r"__SHOT_OUT__")
-shot_out.parent.mkdir(parents=True, exist_ok=True)
+shot_dir = shot_out.parent
+shot_dir.mkdir(parents=True, exist_ok=True)
 
 handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(stage_dir))
 class QuietServer(socketserver.TCPServer):
@@ -294,60 +310,92 @@ port = httpd.server_address[1]
 t = threading.Thread(target=httpd.serve_forever, daemon=True)
 t.start()
 
+devices = [
+    ("se", 375, 667),
+    ("15", 393, 852),
+    ("promax", 430, 932),
+]
+
 page_errors = []
 console_errors = []
-posted_messages = []
+report = []
+cover_svg = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHdpZHRoPScyNTYnIGhlaWdodD0nMjU2Jz48cmVjdCB3aWR0aD0nMjU2JyBoZWlnaHQ9JzI1NicgZmlsbD0nI2ZmNmIxYScvPjxjaXJjbGUgY3g9JzEyOCcgY3k9JzEyOCcgcj0nNzInIGZpbGw9JyMwYTBiMTAnLz48L3N2Zz4="
+
+js_push = (
+    "(cover) => {"
+    " window.__maStage.pushState({ id: 'test-song-1', title: 'Großstadtlichter (Extended Remix)', artist: 'Peter Fox', album: 'Stadtaffe', duration: 216, position: 1.5, playing: true, cover });"
+    " window.__maStage.pushLyrics({"
+    "  songId: 'test-song-1', source: 'LyricsPlus (Wort-Sync)',"
+    "  wordLines: ["
+    "   { t: 0.5, end: 4.5, text: 'Hier bin ich geborn', words: [{text:'Hier',t:0.5,dur:0.5},{text:'bin',t:1.0,dur:0.5},{text:'ich',t:1.5,dur:0.5},{text:'geborn',t:2.0,dur:1.2}] },"
+    "   { t: 4.8, end: 8.5, text: 'und laufe durch die Straßen', words: [{text:'und',t:4.8,dur:0.4},{text:'laufe',t:5.2,dur:0.6},{text:'durch',t:5.8,dur:0.4},{text:'die',t:6.2,dur:0.3},{text:'Straßen',t:6.5,dur:1.0}] }"
+    "  ],"
+    "  songParts: [{ name: 'verse', time: 0.0, duration: 15.0 }, { name: 'chorus', time: 15.0, duration: 20.0 }],"
+    "  lrc: '[00:00.50]Hier bin ich geborn\\n[00:04.80]und laufe durch die Straßen',"
+    "  plain: 'Hier bin ich geborn\\nund laufe durch die Straßen'"
+    " });"
+    "}"
+)
 
 try:
     with sync_playwright() as p:
         browser = p.chromium.launch()
-        ctx = browser.new_context(viewport={"width": 390, "height": 844}, locale="de-DE")
-        page = ctx.new_page()
-        page.add_init_script('''
-            window.__posted = [];
-            window.webkit = { messageHandlers: { maLyrics: { postMessage: (m) => window.__posted.push(m) } } };
-        ''')
-        page.on("pageerror", lambda err: page_errors.append(str(err)))
-        page.on("console", lambda msg: console_errors.append(msg.text) if msg.type == "error" else None)
+        for dev_name, vw, vh in devices:
+            ctx = browser.new_context(viewport={"width": vw, "height": vh}, locale="de-DE")
+            page = ctx.new_page()
+            page.add_init_script('''
+                window.__posted = [];
+                window.webkit = { messageHandlers: { maLyrics: { postMessage: (m) => window.__posted.push(m) } } };
+            ''')
+            page.on("pageerror", lambda err, d=dev_name: page_errors.append(f"{d}: {err}"))
+            page.on("console", lambda msg, d=dev_name: console_errors.append(f"{d}: {msg.text}") if msg.type == "error" else None)
 
-        page.goto(f"http://127.0.0.1:{port}/index.html", wait_until="networkidle")
-        page.wait_for_function("() => !!window.__maStage", timeout=8000)
+            page.goto(f"http://127.0.0.1:{port}/index.html", wait_until="networkidle")
+            page.wait_for_function("() => !!window.__maStage", timeout=8000)
 
-        info = page.evaluate("() => window.__maStage.getInfo()")
-        assert info["styleCount"] == 59, f"Expected 59 styles, got {info['styleCount']}"
-        groups = {g["id"]: g["count"] for g in info["groups"]}
-        assert groups == {"3d": 16, "words": 17, "lines": 14, "scenes": 12}, f"Unexpected groups: {groups}"
+            info = page.evaluate("() => window.__maStage.getInfo()")
+            assert info["styleCount"] == 59, f"{dev_name}: Expected 59 styles, got {info['styleCount']}"
+            groups = {g["id"]: g["count"] for g in info["groups"]}
+            assert groups == {"3d": 16, "words": 17, "lines": 14, "scenes": 12}, f"{dev_name}: Unexpected groups: {groups}"
 
-        cover_svg = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHdpZHRoPScyNTYnIGhlaWdodD0nMjU2Jz48cmVjdCB3aWR0aD0nMjU2JyBoZWlnaHQ9JzI1NicgZmlsbD0nI2ZmNmIxYScvPjxjaXJjbGUgY3g9JzEyOCcgY3k9JzEyOCcgcj0nNzInIGZpbGw9JyMwYTBiMTAnLz48L3N2Zz4="
-        js_push = (
-            "(cover) => {"
-            " window.__maStage.pushState({ id: 'test-song-1', title: 'Haus am See', artist: 'Peter Fox', album: 'Stadtaffe', duration: 216, position: 1.5, playing: true, cover });"
-            " window.__maStage.pushLyrics({"
-            "  songId: 'test-song-1', source: 'LyricsPlus (Wort-Sync)',"
-            "  wordLines: ["
-            "   { t: 0.5, end: 4.5, text: 'Hier bin ich geborn', words: [{text:'Hier',t:0.5,dur:0.5},{text:'bin',t:1.0,dur:0.5},{text:'ich',t:1.5,dur:0.5},{text:'geborn',t:2.0,dur:1.2}] },"
-            "   { t: 4.8, end: 8.5, text: 'und laufe durch die Straßen', words: [{text:'und',t:4.8,dur:0.4},{text:'laufe',t:5.2,dur:0.6},{text:'durch',t:5.8,dur:0.4},{text:'die',t:6.2,dur:0.3},{text:'Straßen',t:6.5,dur:1.0}] }"
-            "  ],"
-            "  songParts: [{ name: 'verse', time: 0.0, duration: 15.0 }, { name: 'chorus', time: 15.0, duration: 20.0 }],"
-            "  lrc: '[00:00.50]Hier bin ich geborn\\n[00:04.80]und laufe durch die Straßen',"
-            "  plain: 'Hier bin ich geborn\\nund laufe durch die Straßen'"
-            " });"
-            "}"
-        )
-        page.evaluate(js_push, cover_svg)
-        page.wait_for_timeout(800)
+            page.evaluate(js_push, cover_svg)
+            page.wait_for_timeout(700)
 
-        for st in ["3d-cassette", "vinyl-fly", "email-inbox", "3d-book", "3d-tunnel", "wave"]:
-            page.evaluate("(s) => window.__maStage.setPrefs({ style: s, color: s === 'wave' ? 'wave' : 'orange' })", st)
-            page.wait_for_timeout(450)
-            after = page.evaluate("() => window.__maStage.getInfo()")
-            assert after["state"] == "synced", f"Style {st}: state={after['state']}"
-            if st == "3d-cassette":
-                page.evaluate("() => window.__maStage.wake()")
-                page.wait_for_timeout(120)
-                page.screenshot(path=str(shot_out))
-
-        posted_messages = page.evaluate("() => window.__posted")
+            for st in ["3d-cassette", "vinyl-fly", "email-inbox", "3d-book", "3d-tunnel", "wave"]:
+                page.evaluate("(s) => window.__maStage.setPrefs({ style: s, color: s === 'wave' ? 'wave' : 'orange' })", st)
+                page.wait_for_timeout(350)
+                after = page.evaluate("() => window.__maStage.getInfo()")
+                assert after["state"] == "synced", f"{dev_name} style {st}: state={after['state']}"
+                if st == "3d-cassette":
+                    page.evaluate("() => window.__maStage.wake()")
+                    page.wait_for_timeout(120)
+                    hud = page.evaluate('''() => {
+                        const top = document.querySelector('.kv-top')?.getBoundingClientRect();
+                        const bot = document.querySelector('.kv-bot')?.getBoundingClientRect();
+                        const fullBtn = document.querySelector('[data-a="full"]');
+                        const tools = document.querySelector('.kv-tools');
+                        return {
+                            topH: top ? Math.round(top.height) : -1,
+                            botH: bot ? Math.round(bot.height) : -1,
+                            fullHidden: !fullBtn || fullBtn.offsetParent === null,
+                            toolsScrollW: tools ? tools.scrollWidth : 0,
+                            toolsClientW: tools ? tools.clientWidth : 0,
+                        };
+                    }''')
+                    assert hud["fullHidden"], f"{dev_name}: Fullscreen button should be hidden on iOS"
+                    assert 0 < hud["topH"] <= 120, f"{dev_name}: Top HUD too tall ({hud['topH']}px > 120px)"
+                    out_file = shot_dir / f"ios_stage_{dev_name}.png"
+                    page.screenshot(path=str(out_file))
+                    if dev_name == "15":
+                        page.screenshot(path=str(shot_out))
+                    posted_types = page.evaluate("() => window.__posted.map(m => m.type)")
+                    report.append({
+                        "device": f"{dev_name} ({vw}x{vh})",
+                        "hud": hud,
+                        "postedTypes": posted_types,
+                        "screenshot": str(out_file),
+                    })
+            ctx.close()
         browser.close()
 finally:
     httpd.shutdown()
@@ -355,16 +403,15 @@ finally:
 print(json.dumps({
     "styleCount": info["styleCount"],
     "groups": groups,
+    "devices": report,
     "pageErrors": page_errors,
     "consoleErrors": console_errors,
-    "postedTypes": [m.get("type") for m in posted_messages],
-    "screenshot": str(shot_out),
 }))
 assert not page_errors, f"Page errors: {page_errors}"
 assert not console_errors, f"Console errors: {console_errors}"
 """.replace("__STAGE_DIR__", str(LYRICS_STAGE)).replace("__SHOT_OUT__", str(SHOT_OUT))
 
-    res = subprocess.run([str(PW_PYTHON), "-c", code], capture_output=True, text=True, timeout=60)
+    res = subprocess.run([str(PW_PYTHON), "-c", code], capture_output=True, text=True, timeout=90)
     if res.returncode == 0:
         print(f"  [OK] Playwright test passed: {res.stdout.strip()}")
     else:

@@ -73,20 +73,24 @@ struct MediaDetailView: View {
     }
 
     private var headerCard: some View {
-        HStack(spacing: 14) {
-            ArtworkView(image: item.bestImage, fallbackSymbol: item.mediaType.symbolName, size: 104, notch: 4)
-            VStack(alignment: .leading, spacing: 6) {
+        HStack(spacing: 12) {
+            ArtworkView(image: item.bestImage, fallbackSymbol: item.mediaType.symbolName, size: 92, notch: 4)
+            VStack(alignment: .leading, spacing: 5) {
                 Text(item.mediaType.singularName.uppercased())
                     .font(.system(size: 10, weight: .bold, design: .monospaced))
                     .foregroundColor(KlimPalette.accentText(scheme))
+                    .lineLimit(1)
                 Text(item.name)
-                    .font(.system(size: 20, weight: .heavy))
+                    .font(.system(size: 18, weight: .heavy))
                     .foregroundColor(KlimPalette.text(scheme))
                     .lineLimit(2)
+                    .minimumScaleFactor(0.82)
+                    .fixedSize(horizontal: false, vertical: true)
                 if !item.artistDisplay.isEmpty {
                     Text(item.artistDisplay)
-                        .font(.system(size: 14, weight: .medium))
+                        .font(.system(size: 13.5, weight: .medium))
                         .foregroundColor(KlimPalette.soft(scheme))
+                        .lineLimit(1)
                 }
                 if let desc = item.metadata?.description, !desc.isEmpty {
                     Text(desc)
@@ -95,7 +99,7 @@ struct MediaDetailView: View {
                         .lineLimit(2)
                 }
             }
-            Spacer()
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .klimCard()
     }

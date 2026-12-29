@@ -156,14 +156,24 @@ struct SettingsView: View {
         VStack(alignment: .leading, spacing: 10) {
             KlimSectionHeader(title: "Wartung")
             HStack(spacing: 10) {
-                Button("Cover- & Lyrics-Cache leeren") {
+                Button {
                     appState.client.clearImageCache()
                     Task { await appState.lyricsService.clearCache() }
                     appState.showToast("Cache geleert")
+                } label: {
+                    Text("Cache leeren")
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                        .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(KlimSecondaryButtonStyle(compact: true))
-                Button(showLog ? "Log verbergen" : "Diagnose-Log") {
+                Button {
                     showLog.toggle()
+                } label: {
+                    Text(showLog ? "Log verbergen" : "Diagnose-Log")
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                        .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(KlimSecondaryButtonStyle(compact: true))
             }

@@ -3932,7 +3932,7 @@ class Scene {
     this.u = Math.max(this.H / 9 < this.W / 16 ? this.H / 9 : this.W / 16, Math.min(this.W / 9, this.H / 12));
     this.vw = this.W / this.u;
     this.vh = this.H / this.u;
-    this.mw = this.vw * 0.88;
+    this.mw = this.vw * (this.W <= 460 && this.H > this.W ? 0.84 : 0.88);
     this.root.style.fontSize = `${this.u}px`; // 1em = 1 unit at root level
   }
   step(i, jump) {

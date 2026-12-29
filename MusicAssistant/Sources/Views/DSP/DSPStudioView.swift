@@ -100,6 +100,7 @@ struct DSPStudioView: View {
                             .font(.system(size: 13, weight: .bold))
                             .foregroundColor(KlimPalette.text(scheme))
                             .lineLimit(1)
+                            .minimumScaleFactor(0.75)
                         Image(systemName: "chevron.down")
                             .font(.system(size: 10, weight: .bold))
                             .foregroundColor(KlimPalette.muted(scheme))
@@ -111,18 +112,24 @@ struct DSPStudioView: View {
                     .overlay(KlimNotchShape(notch: 3).stroke(KlimPalette.lineStrong(scheme), lineWidth: 1))
                 }
 
-                Spacer()
+                Spacer(minLength: 4)
 
                 Text(appState.dspSyncStatus)
                     .font(.system(size: 10, weight: .bold, design: .monospaced))
                     .foregroundColor(appState.dspSyncStatus == "OK" ? KlimPalette.ok(scheme) : KlimPalette.warn(scheme))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
                     .padding(.horizontal, 6)
                     .padding(.vertical, 4)
                     .background(KlimPalette.raised(scheme))
                     .clipShape(KlimNotchShape(notch: 2))
 
-                Button(appState.dspBypassed ? "BYPASS" : "A/B") {
+                Button {
                     appState.toggleDSPBypass()
+                } label: {
+                    Text(appState.dspBypassed ? "BYPASS" : "A/B")
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.75)
                 }
                 .buttonStyle(KlimSecondaryButtonStyle(active: appState.dspBypassed, compact: true))
 
@@ -136,39 +143,50 @@ struct DSPStudioView: View {
                 )
             }
 
-            HStack(spacing: 8) {
-                Menu {
-                    if appState.dspPresets.isEmpty {
-                        Text("Keine Presets vorhanden")
-                    } else {
-                        ForEach(appState.dspPresets) { preset in
-                            Button(preset.name) {
-                                Task { await appState.applyDSPPreset(preset) }
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    Menu {
+                        if appState.dspPresets.isEmpty {
+                            Text("Keine Presets vorhanden")
+                        } else {
+                            ForEach(appState.dspPresets) { preset in
+                                Button(preset.name) {
+                                    Task { await appState.applyDSPPreset(preset) }
+                                }
                             }
                         }
+                    } label: {
+                        Label("Presets (\(appState.dspPresets.count))", systemImage: "square.grid.2x2")
+                            .font(.system(size: 12, weight: .semibold))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.75)
+                            .foregroundColor(KlimPalette.text(scheme))
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 7)
+                            .background(KlimPalette.raised(scheme))
+                            .clipShape(KlimNotchShape(notch: 3))
+                            .overlay(KlimNotchShape(notch: 3).stroke(KlimPalette.lineStrong(scheme), lineWidth: 1))
                     }
-                } label: {
-                    Label("Presets (\(appState.dspPresets.count))", systemImage: "square.grid.2x2")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundColor(KlimPalette.text(scheme))
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 7)
-                        .background(KlimPalette.raised(scheme))
-                        .clipShape(KlimNotchShape(notch: 3))
-                        .overlay(KlimNotchShape(notch: 3).stroke(KlimPalette.lineStrong(scheme), lineWidth: 1))
-                }
 
-                Button("Speichern") {
-                    newPresetName = ""
-                    showSavePresetAlert = true
-                }
-                .buttonStyle(KlimSecondaryButtonStyle(compact: true))
+                    Button {
+                        newPresetName = ""
+                        showSavePresetAlert = true
+                    } label: {
+                        Text("Speichern")
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.75)
+                    }
+                    .buttonStyle(KlimSecondaryButtonStyle(compact: true))
 
-                Button(appState.dspAutoSync ? "Auto-Sync" : "Manuell") {
-                    appState.dspAutoSync.toggle()
+                    Button {
+                        appState.dspAutoSync.toggle()
+                    } label: {
+                        Text(appState.dspAutoSync ? "Auto-Sync" : "Manuell")
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.75)
+                    }
+                    .buttonStyle(KlimSecondaryButtonStyle(active: appState.dspAutoSync, compact: true))
                 }
-                .buttonStyle(KlimSecondaryButtonStyle(active: appState.dspAutoSync, compact: true))
-                Spacer()
             }
         }
         .klimCard(padding: 12)
