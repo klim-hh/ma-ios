@@ -278,7 +278,7 @@ actor LyricsService {
             guard !sLrc.isEmpty || !pLrc.isEmpty else { return nil }
             let preview = Self.makePreview(from: sLrc.isEmpty ? pLrc : sLrc)
             return LyricsCandidate(
-                id: "lrc_\(item["id"]?.intValue ?? UUID().hashValue)",
+                id: "lrc_\(item["id"]?.intValue.map(String.init) ?? UUID().uuidString)",
                 source: "LRCLIB",
                 title: item["trackName"]?.stringValue ?? "",
                 artist: item["artistName"]?.stringValue ?? "",

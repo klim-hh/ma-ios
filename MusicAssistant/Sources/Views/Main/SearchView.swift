@@ -51,8 +51,9 @@ struct SearchView: View {
             }
             .padding(.horizontal, 14)
             .padding(.top, 8)
-            .padding(.bottom, 120)
+            .padding(.bottom, 148)
         }
+        .scrollDismissesKeyboard(.interactively)
         .background(PixelWorkshopBackground())
         .navigationTitle("Suche")
         .searchable(text: $query, prompt: "Titel, Interpret, Album, Radio...")

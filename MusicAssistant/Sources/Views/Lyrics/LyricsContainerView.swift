@@ -29,10 +29,8 @@ struct LyricsContainerView: View {
                     Image(systemName: "magnifyingglass")
                 }
                 Button {
+                    appState.requestPresentation(.lyricsStage)
                     dismiss()
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
-                        appState.showLyricsStage = true
-                    }
                 } label: {
                     Label("Stage", systemImage: "sparkles.tv.fill")
                 }

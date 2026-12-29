@@ -24,6 +24,7 @@ struct SettingsView: View {
             }
             .padding(14)
         }
+        .scrollDismissesKeyboard(.interactively)
         .background(PixelWorkshopBackground())
         .navigationTitle("Einstellungen")
         .toolbar {

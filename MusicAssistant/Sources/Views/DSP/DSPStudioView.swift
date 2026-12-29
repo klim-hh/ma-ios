@@ -51,7 +51,7 @@ struct DSPStudioView: View {
             }
             .padding(.horizontal, 14)
             .padding(.top, 8)
-            .padding(.bottom, 120)
+            .padding(.bottom, 148)
         }
         .background(PixelWorkshopBackground())
         .navigationTitle("DSP Studio")

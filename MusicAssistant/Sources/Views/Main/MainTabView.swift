@@ -72,9 +72,10 @@ struct MainTabView: View {
                 }
                 .transition(.move(edge: .top).combined(with: .opacity))
                 .animation(.easeOut(duration: 0.16), value: appState.toastMessage)
+                .allowsHitTesting(false)
             }
         }
-        .sheet(isPresented: $appState.showNowPlaying) {
+        .sheet(isPresented: $appState.showNowPlaying, onDismiss: { appState.flushPendingPresentation() }) {
             NowPlayingView()
                 .environmentObject(appState)
         }
@@ -84,7 +85,7 @@ struct MainTabView: View {
                     .environmentObject(appState)
             }
         }
-        .sheet(isPresented: $appState.showLyricsSheet) {
+        .sheet(isPresented: $appState.showLyricsSheet, onDismiss: { appState.flushPendingPresentation() }) {
             NavigationStack {
                 LyricsContainerView()
                     .environmentObject(appState)

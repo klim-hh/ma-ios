@@ -32,7 +32,7 @@ struct PlayersView: View {
             }
             .padding(.horizontal, 14)
             .padding(.top, 10)
-            .padding(.bottom, 120)
+            .padding(.bottom, 148)
         }
         .background(PixelWorkshopBackground())
         .navigationTitle("Player & Gruppen")
@@ -134,7 +134,12 @@ struct PlayersView: View {
                         ),
                         range: 0...100,
                         step: 1,
-                        tint: muted ? KlimPalette.bad(scheme) : KlimPalette.accent
+                        tint: muted ? KlimPalette.bad(scheme) : KlimPalette.accent,
+                        onEditingChanged: { editing in
+                            if !editing {
+                                appState.setVolume(playerId: player.playerId, level: Int(round(vol)), immediate: true)
+                            }
+                        }
                     )
                     Text("\(Int(round(vol)))%")
                         .font(.system(size: 11, weight: .bold, design: .monospaced))

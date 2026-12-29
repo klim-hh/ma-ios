@@ -60,6 +60,7 @@ struct ConnectionSetupView: View {
                 .padding(20)
                 .padding(.top, 24)
             }
+            .scrollDismissesKeyboard(.interactively)
         }
         .onAppear {
             if !appState.serverURL.isEmpty {

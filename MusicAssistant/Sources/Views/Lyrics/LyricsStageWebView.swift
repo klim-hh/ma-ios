@@ -5,14 +5,30 @@ import WebKit
 struct LyricsStageFullScreenView: View {
     @EnvironmentObject private var appState: AppState
     @Environment(\.dismiss) private var dismiss
+    @State private var loadFailed = false
 
     var body: some View {
         ZStack {
             Color(hex: 0x0A0B10).ignoresSafeArea()
-            LyricsStageWebView(onClose: {
-                dismiss()
-            })
+            LyricsStageWebView(
+                onClose: { dismiss() },
+                onLoadFailed: { loadFailed = true }
+            )
             .ignoresSafeArea()
+
+            if loadFailed {
+                VStack(spacing: 14) {
+                    Text("Stage konnte nicht geladen werden")
+                        .font(.system(size: 16, weight: .bold))
+                        .foregroundColor(.white)
+                    Button("Schließen") {
+                        dismiss()
+                    }
+                    .buttonStyle(KlimPrimaryButtonStyle(compact: true))
+                }
+                .padding(24)
+                .pixelPanel(raised: true, accentBorder: true, padding: 16, notch: 4)
+            }
         }
         .statusBarHidden(true)
     }
@@ -23,9 +39,10 @@ struct LyricsStageFullScreenView: View {
 struct LyricsStageWebView: UIViewRepresentable {
     @EnvironmentObject private var appState: AppState
     var onClose: () -> Void
+    var onLoadFailed: (() -> Void)? = nil
 
     func makeCoordinator() -> Coordinator {
-        Coordinator(appState: appState, onClose: onClose)
+        Coordinator(appState: appState, onClose: onClose, onLoadFailed: onLoadFailed)
     }
 
     func makeUIView(context: Context) -> WKWebView {
@@ -67,17 +84,20 @@ struct LyricsStageWebView: UIViewRepresentable {
     final class Coordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
         var appState: AppState
         let onClose: () -> Void
+        let onLoadFailed: (() -> Void)?
         weak var webView: WKWebView?
         private var isReady = false
         private var lastLyricsKey = ""
         private var lastLyricsSource = ""
         private var lastLyricsLineCount = -1
         private var lastCoverLength = 0
+        private var lastCoverSongKey = ""
         private var syncTimer: Timer?
 
-        init(appState: AppState, onClose: @escaping () -> Void) {
+        init(appState: AppState, onClose: @escaping () -> Void, onLoadFailed: (() -> Void)?) {
             self.appState = appState
             self.onClose = onClose
+            self.onLoadFailed = onLoadFailed
             super.init()
             self.syncTimer = Timer.scheduledTimer(withTimeInterval: 1.5, repeats: true) { [weak self] _ in
                 Task { @MainActor in
@@ -96,6 +116,14 @@ struct LyricsStageWebView: UIViewRepresentable {
             isReady = true
             pushInitialPrefs()
             pushUpdatesIfNeeded(force: true)
+        }
+
+        func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+            onLoadFailed?()
+        }
+
+        func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+            onLoadFailed?()
         }
 
         func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
@@ -156,11 +184,13 @@ struct LyricsStageWebView: UIViewRepresentable {
                 evalCall("window.__maStage?.pushState", payload: [:])
                 return
             }
+            let songKey = appState.currentTrackKey
             let cover = appState.currentCoverDataURL
-            let includeCover = cover.count != lastCoverLength || cover.isEmpty
+            let includeCover = songKey != lastCoverSongKey || cover.count != lastCoverLength || cover.isEmpty
+            lastCoverSongKey = songKey
             lastCoverLength = cover.count
             var payload: [String: Any] = [
-                "id": appState.currentTrackKey,
+                "id": songKey,
                 "title": item.displayTitle,
                 "artist": item.displayArtist,
                 "album": item.displayAlbum,

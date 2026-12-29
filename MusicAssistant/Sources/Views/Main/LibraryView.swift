@@ -12,6 +12,8 @@ struct LibraryView: View {
     @State private var canLoadMore = true
     @State private var showNewPlaylistAlert = false
     @State private var newPlaylistName = ""
+    @State private var filterTask: Task<Void, Never>?
+    @State private var loadGeneration = 0
     private let pageSize = 50
 
     var body: some View {
@@ -56,12 +58,13 @@ struct LibraryView: View {
                         .listRowBackground(KlimPalette.bg(scheme))
                     }
                     Color.clear
-                        .frame(height: 90)
+                        .frame(height: 148)
                         .listRowBackground(KlimPalette.bg(scheme))
                         .listRowSeparator(.hidden)
                 }
                 .listStyle(.plain)
                 .scrollContentBackground(.hidden)
+                .scrollDismissesKeyboard(.interactively)
                 .refreshable { await load(reset: true) }
             }
         }
@@ -99,9 +102,12 @@ struct LibraryView: View {
             await load(reset: true)
         }
         .onChange(of: filterText) { _, _ in
-            Task {
+            filterTask?.cancel()
+            filterTask = Task {
                 try? await Task.sleep(nanoseconds: 350_000_000)
-                await load(reset: true)
+                if !Task.isCancelled {
+                    await load(reset: true)
+                }
             }
         }
     }
@@ -224,9 +230,20 @@ struct LibraryView: View {
 
     private func load(reset: Bool) async {
         guard appState.connectionState == .connected else { return }
-        if isLoading { return }
+        if !reset && isLoading { return }
+        let gen: Int
+        if reset {
+            loadGeneration += 1
+            gen = loadGeneration
+        } else {
+            gen = loadGeneration
+        }
         isLoading = true
-        defer { isLoading = false }
+        defer {
+            if gen == loadGeneration {
+                isLoading = false
+            }
+        }
         let offset = reset ? 0 : items.count
         if let fetched = try? await appState.client.getLibraryItems(
             mediaType: selectedType,
@@ -235,6 +252,7 @@ struct LibraryView: View {
             favoriteOnly: favoriteOnly,
             search: filterText.isEmpty ? nil : filterText
         ) {
+            guard gen == loadGeneration else { return }
             if reset {
                 items = fetched
             } else {

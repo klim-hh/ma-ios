@@ -63,7 +63,7 @@ struct MediaDetailView: View {
             }
             .padding(.horizontal, 14)
             .padding(.top, 10)
-            .padding(.bottom, 120)
+            .padding(.bottom, 148)
         }
         .background(PixelWorkshopBackground())
         .navigationTitle(item.mediaType.singularName)

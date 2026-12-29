@@ -80,6 +80,9 @@ struct NowPlayingView: View {
                 localVolume = v
             }
         }
+        .onChange(of: appState.currentTrackKey) { _, _ in
+            isDraggingSeek = false
+        }
     }
 
     private func topHandleBar(isCompactW: Bool) -> some View {
@@ -167,10 +170,8 @@ struct NowPlayingView: View {
             if appState.currentLyrics.found {
                 Button {
                     Haptics.selection()
+                    appState.requestPresentation(.lyricsStage)
                     dismiss()
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
-                        appState.showLyricsStage = true
-                    }
                 } label: {
                     HStack(spacing: 6) {
                         PixelVinylDisc(isPlaying: appState.isPlaying, size: 14)
@@ -257,8 +258,11 @@ struct NowPlayingView: View {
                     range: 0...duration,
                     tint: KlimPalette.accent,
                     onEditingChanged: { editing in
-                        isDraggingSeek = editing
-                        if !editing {
+                        if editing {
+                            dragSeekValue = appState.currentElapsedTime()
+                            isDraggingSeek = true
+                        } else {
+                            isDraggingSeek = false
                             appState.seek(to: dragSeekValue)
                         }
                     }
@@ -430,7 +434,7 @@ struct NowPlayingView: View {
 
     @ViewBuilder
     private var volumeBlock: some View {
-        if let player = appState.selectedPlayer {
+        if let player = appState.selectedPlayer, player.supportsVolume {
             let muted = player.volumeMuted ?? false
             HStack(spacing: 10) {
                 Button {
@@ -456,7 +460,7 @@ struct NowPlayingView: View {
                     onEditingChanged: { editing in
                         isDraggingVolume = editing
                         if !editing {
-                            appState.setVolume(playerId: player.playerId, level: Int(round(localVolume)))
+                            appState.setVolume(playerId: player.playerId, level: Int(round(localVolume)), immediate: true)
                         }
                     }
                 )
@@ -480,26 +484,20 @@ struct NowPlayingView: View {
         VStack(spacing: 8) {
             HStack(spacing: isCompactW ? 6 : 8) {
                 dockButton(glyph: .stage, label: "STAGE", highlight: true) {
+                    appState.requestPresentation(.lyricsStage)
                     dismiss()
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
-                        appState.showLyricsStage = true
-                    }
                 }
                 dockButton(glyph: .lyrics, label: "LYRICS") {
+                    appState.requestPresentation(.lyricsSheet)
                     dismiss()
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
-                        appState.showLyricsSheet = true
-                    }
                 }
                 dockButton(glyph: .dsp, label: "DSP") {
                     dismiss()
                     appState.activeTab = .dsp
                 }
                 dockButton(glyph: .queue, label: "QUEUE") {
+                    appState.requestPresentation(.queueSheet)
                     dismiss()
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
-                        appState.showQueueSheet = true
-                    }
                 }
             }
 

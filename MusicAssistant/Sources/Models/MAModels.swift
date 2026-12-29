@@ -338,7 +338,7 @@ struct MAQueueItem: Codable, Equatable, Identifiable, Hashable {
     let queueItemId: String
     let name: String
     let duration: Double?
-    let mediaItem: MAMediaItem?
+    var mediaItem: MAMediaItem?
     let image: MAImage?
     let index: Int?
     let streamDetails: MAStreamDetails?

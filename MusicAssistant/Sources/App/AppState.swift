@@ -32,6 +32,12 @@ enum MainTab: String, CaseIterable, Identifiable {
     }
 }
 
+enum PendingPresentation {
+    case lyricsStage
+    case lyricsSheet
+    case queueSheet
+}
+
 @MainActor
 final class AppState: ObservableObject {
     // MARK: Connection & Navigation
@@ -45,6 +51,7 @@ final class AppState: ObservableObject {
     @Published var showLyricsStage = false
     @Published var showSettings = false
     @Published var showQueueSheet = false
+    @Published var pendingPresentation: PendingPresentation?
     @Published var toastMessage: String?
     @Published var toastIsError = false
     @Published var diagnosticLog: [String] = []
@@ -114,6 +121,8 @@ final class AppState: ObservableObject {
     let haLights = HomeAssistantLightService()
 
     private var toastTask: Task<Void, Never>?
+    private var volumeSendTask: Task<Void, Never>?
+    private var volumeLockUntil: [String: Date] = [:]
     private var serverToken: String = ""
 
     init() {
@@ -188,6 +197,23 @@ final class AppState: ObservableObject {
         toastTask = Task {
             try? await Task.sleep(nanoseconds: 2_800_000_000)
             if !Task.isCancelled { toastMessage = nil }
+        }
+    }
+
+    func requestPresentation(_ target: PendingPresentation) {
+        pendingPresentation = target
+    }
+
+    func flushPendingPresentation() {
+        guard let target = pendingPresentation else { return }
+        pendingPresentation = nil
+        switch target {
+        case .lyricsStage:
+            showLyricsStage = true
+        case .lyricsSheet:
+            showLyricsSheet = true
+        case .queueSheet:
+            showQueueSheet = true
         }
     }
 
@@ -306,6 +332,14 @@ final class AppState: ObservableObject {
     func handleForeground() {
         if isConfigured {
             client.reconnectIfNeeded()
+            if sendspinService.isEnabled {
+                switch sendspinService.state {
+                case .ready, .playing, .connecting:
+                    break
+                case .idle, .error:
+                    sendspinService.start(baseURL: serverURL)
+                }
+            }
         }
     }
 
@@ -382,8 +416,11 @@ final class AppState: ObservableObject {
     private func handleMAEvent(name: String, data: JSONValue, objectId: String?) {
         switch name {
         case "player_updated", "player_added":
-            if let player = try? data.decoded(as: MAPlayer.self) {
+            if var player = try? data.decoded(as: MAPlayer.self) {
                 if let idx = players.firstIndex(where: { $0.playerId == player.playerId }) {
+                    if let until = volumeLockUntil[player.playerId], until > Date() {
+                        player.volumeLevel = players[idx].volumeLevel
+                    }
                     players[idx] = player
                 } else {
                     players.append(player)
@@ -463,16 +500,28 @@ final class AppState: ObservableObject {
         Task { try? await client.seek(queueId: qid, position: clamped) }
     }
 
-    func setVolume(playerId: String, level: Int) {
+    func setVolume(playerId: String, level: Int, immediate: Bool = false) {
+        let clamped = max(0, min(100, level))
         if let idx = players.firstIndex(where: { $0.playerId == playerId }) {
-            players[idx].volumeLevel = Double(level)
+            players[idx].volumeLevel = Double(clamped)
         }
-        Task { try? await client.setVolume(playerId: playerId, level: level) }
+        volumeLockUntil[playerId] = Date().addingTimeInterval(0.6)
+        volumeSendTask?.cancel()
+        if immediate {
+            Task { try? await client.setVolume(playerId: playerId, level: clamped) }
+            return
+        }
+        volumeSendTask = Task {
+            try? await Task.sleep(nanoseconds: 80_000_000)
+            guard !Task.isCancelled else { return }
+            try? await client.setVolume(playerId: playerId, level: clamped)
+        }
     }
 
     func toggleMute(playerId: String) {
-        guard let p = players.first(where: { $0.playerId == playerId }) else { return }
-        let next = !(p.volumeMuted ?? false)
+        guard let idx = players.firstIndex(where: { $0.playerId == playerId }) else { return }
+        let next = !(players[idx].volumeMuted ?? false)
+        players[idx].volumeMuted = next
         Task { try? await client.setMute(playerId: playerId, muted: next) }
     }
 
@@ -520,6 +569,7 @@ final class AppState: ObservableObject {
     func toggleFavorite(item: MAMediaItem) {
         guard let uri = item.uri else { return }
         Haptics.light()
+        let nextFav = !item.favorite
         Task {
             do {
                 if item.favorite {
@@ -528,6 +578,14 @@ final class AppState: ObservableObject {
                 } else {
                     try await client.addFavorite(uri: uri)
                     showToast("Zu Favoriten hinzugefügt")
+                }
+                for qid in Array(queues.keys) {
+                    if queues[qid]?.currentItem?.mediaItem?.uri == uri {
+                        queues[qid]?.currentItem?.mediaItem?.favorite = nextFav
+                    }
+                }
+                if let idx = recentlyPlayed.firstIndex(where: { $0.uri == uri }) {
+                    recentlyPlayed[idx].favorite = nextFav
                 }
             } catch {
                 showToast(error.localizedDescription, isError: true)
