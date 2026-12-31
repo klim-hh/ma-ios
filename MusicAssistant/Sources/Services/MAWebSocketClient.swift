@@ -35,7 +35,7 @@ final class MAWebSocketClient {
     var onEvent: ((String, JSONValue, String?) -> Void)?
 
     private(set) var baseURLString: String = ""
-    private var token: String = ""
+    private(set) var token: String = ""
     private var session: URLSession
     private var task: URLSessionWebSocketTask?
     private var receiveTask: Task<Void, Never>?
@@ -662,9 +662,11 @@ final class MAWebSocketClient {
         var args: [String: JSONValue] = [
             "limit": .int(limit),
             "offset": .int(offset),
-            "favorite": .bool(favoriteOnly),
             "order_by": .string(orderBy),
         ]
+        if favoriteOnly {
+            args["favorite"] = .bool(true)
+        }
         if let search, !search.trimmingCharacters(in: .whitespaces).isEmpty {
             args["search"] = .string(search)
         }
@@ -675,6 +677,11 @@ final class MAWebSocketClient {
     func getItem(uri: String) async throws -> MAMediaItem? {
         let res = try await sendCommand("music/item_by_uri", args: ["uri": .string(uri)])
         return try? res.decoded(as: MAMediaItem.self)
+    }
+
+    func getTrackPreview(uri: String) async throws -> String? {
+        let res = try await sendCommand("music/tracks/preview", args: ["uri": .string(uri)])
+        return res.stringValue
     }
 
     func getAlbumTracks(itemId: String, provider: String) async throws -> [MAMediaItem] {

@@ -14,6 +14,7 @@ struct SettingsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 serverInfoCard
+                offlineStorageCard
                 appearanceCard
                 lyricsPrefsCard
                 haConfigCard
@@ -59,6 +60,16 @@ struct SettingsView: View {
             Text(appState.serverURL)
                 .font(.system(size: 12, design: .monospaced))
                 .foregroundColor(KlimPalette.muted(scheme))
+            HStack(spacing: 6) {
+                Text("Modus: \(appState.connectionMode.rawValue)")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundColor(appState.connectionMode == .remote ? KlimPalette.accent : KlimPalette.ok(scheme))
+                if !appState.remoteId.isEmpty {
+                    Text("(\(appState.remoteId.prefix(8))...)")
+                        .font(.system(size: 10, design: .monospaced))
+                        .foregroundColor(KlimPalette.muted(scheme))
+                }
+            }
             if let info = appState.serverInfo {
                 Text("Version \(info.serverVersion) · Schema \(info.schemaVersion ?? 0)")
                     .font(.system(size: 11, design: .monospaced))
@@ -75,6 +86,31 @@ struct SettingsView: View {
                 .buttonStyle(KlimSecondaryButtonStyle(compact: true))
             }
             .padding(.top, 4)
+        }
+        .klimCard()
+    }
+
+    private var offlineStorageCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            KlimSectionHeader(title: "Offline-Medien für unterwegs", badge: "\(appState.downloadManager.downloadedTracks.count) TITEL")
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Belegter Speicherplatz")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundColor(KlimPalette.text(scheme))
+                    Text(appState.downloadManager.formattedDiskUsage())
+                        .font(.system(size: 12, design: .monospaced))
+                        .foregroundColor(KlimPalette.accentText(scheme))
+                }
+                Spacer()
+                if !appState.downloadManager.downloadedTracks.isEmpty {
+                    Button("Alle löschen") {
+                        appState.downloadManager.deleteAllOfflineMedia()
+                        appState.showToast("Alle Offline-Titel gelöscht")
+                    }
+                    .buttonStyle(KlimSecondaryButtonStyle(compact: true))
+                }
+            }
         }
         .klimCard()
     }

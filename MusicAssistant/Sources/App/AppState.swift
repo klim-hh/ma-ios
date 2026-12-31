@@ -108,6 +108,15 @@ final class AppState: ObservableObject {
     @Published var currentCoverDataURL = ""
     @Published var currentCoverImage: UIImage?
 
+    // MARK: Remote Access & Connection Mode
+    @Published var remoteId: String = "" {
+        didSet {
+            let clean = MARemoteConnectionManager.normalizeRemoteID(remoteId)
+            KeychainStore.set(clean, for: .maRemoteId)
+        }
+    }
+    @Published var connectionMode: MAConnectionMode = .local
+
     // MARK: Home Assistant Light Sync
     @Published var haServerURL: String = ""
     @Published var haTokenConfigured = false
@@ -119,6 +128,8 @@ final class AppState: ObservableObject {
     let sendspinService = SendspinPlayerService()
     let nowPlayingBridge = NowPlayingBridge()
     let haLights = HomeAssistantLightService()
+    let downloadManager = OfflineDownloadManager()
+    let remoteManager = MARemoteConnectionManager()
 
     private var toastTask: Task<Void, Never>?
     private var volumeSendTask: Task<Void, Never>?
@@ -137,6 +148,7 @@ final class AppState: ObservableObject {
         }
         self.selectedPlayerId = UserDefaults.standard.string(forKey: "ma_ios_selected_player") ?? ""
         self.serverURL = KeychainStore.get(.maServerURL) ?? "http://192.168.188.25:8095"
+        self.remoteId = KeychainStore.get(.maRemoteId) ?? ""
         self.serverToken = KeychainStore.get(.maToken) ?? ""
         self.haServerURL = KeychainStore.get(.haServerURL) ?? ""
         self.haTokenConfigured = !(KeychainStore.get(.haToken) ?? "").isEmpty
@@ -275,7 +287,25 @@ final class AppState: ObservableObject {
         }
         serverURL = savedURL
         serverToken = KeychainStore.get(.maToken) ?? ""
+        remoteId = KeychainStore.get(.maRemoteId) ?? ""
         isConfigured = true
+
+        // Option 2: Automatic Fallback. Test local LAN reachability first; if not reachable and remoteId set, switch mode.
+        let localReachable = await MARemoteConnectionManager.probeLocalReachability(url: serverURL, timeout: 2.5)
+        if !localReachable && !remoteId.isEmpty {
+            log("Lokaler Server nicht direkt erreichbar. Prüfe Remote-ID (\(remoteId))...")
+            connectionMode = .remote
+            let probeRes = await MARemoteConnectionManager.probeSignalingRemoteID(remoteId: remoteId)
+            switch probeRes {
+            case .success:
+                log("Remote-ID online. Verbinde via Signaling...")
+            case .failure(let err):
+                log("Remote-ID nicht erreichbar: \(err.localizedDescription)")
+            }
+        } else {
+            connectionMode = .local
+        }
+
         do {
             try await client.connect(baseURL: serverURL, token: serverToken)
             if sendspinService.isEnabled {
@@ -288,6 +318,10 @@ final class AppState: ObservableObject {
             }
         } catch {
             log("Auto-Connect Fehler: \(error.localizedDescription)")
+            if !remoteId.isEmpty && connectionMode == .local {
+                log("Lokaler Verbindungsfehler. Wechsle automatisch auf Remote-ID...")
+                connectionMode = .remote
+            }
             showToast(error.localizedDescription, isError: true)
         }
     }

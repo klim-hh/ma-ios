@@ -40,10 +40,21 @@ struct MAImage: Codable, Equatable, Hashable {
         case proxyId = "proxy_id"
     }
 
+    /// Maps any requested size to the strict set of sizes allowed by Music Assistant's imageproxy (0, 80, 160, 256, 512, 1024).
+    static func quantizeImageSize(_ requested: Int) -> Int {
+        if requested <= 0 { return 0 }
+        if requested <= 80 { return 80 }
+        if requested <= 160 { return 160 }
+        if requested <= 256 { return 256 }
+        if requested <= 512 { return 512 }
+        return 1024
+    }
+
     func resolvedURL(baseURL: String, size: Int = 512) -> URL? {
+        let validSize = Self.quantizeImageSize(size)
         let cleanBase = baseURL.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
         if let proxyId, !proxyId.isEmpty {
-            return URL(string: "\(cleanBase)/imageproxy/\(proxyId)?size=\(size)&fmt=jpg")
+            return URL(string: "\(cleanBase)/imageproxy/\(proxyId)?size=\(validSize)&fmt=jpg")
         }
         if let path, !path.isEmpty {
             if path.hasPrefix("http://") || path.hasPrefix("https://") {
@@ -52,13 +63,13 @@ struct MAImage: Codable, Equatable, Hashable {
                 }
                 if let encoded = path.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed),
                    let prov = provider {
-                    return URL(string: "\(cleanBase)/imageproxy?path=\(encoded)&provider=\(prov)&size=\(size)&fmt=jpg")
+                    return URL(string: "\(cleanBase)/imageproxy?path=\(encoded)&provider=\(prov)&size=\(validSize)&fmt=jpg")
                 }
                 return URL(string: path)
             }
             if let encoded = path.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed),
                let prov = provider {
-                return URL(string: "\(cleanBase)/imageproxy?path=\(encoded)&provider=\(prov)&size=\(size)&fmt=jpg")
+                return URL(string: "\(cleanBase)/imageproxy?path=\(encoded)&provider=\(prov)&size=\(validSize)&fmt=jpg")
             }
         }
         return nil

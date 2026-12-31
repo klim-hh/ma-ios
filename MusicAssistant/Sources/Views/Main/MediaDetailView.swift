@@ -135,6 +135,49 @@ struct MediaDetailView: View {
                     .foregroundColor(isFavorite ? KlimPalette.accent : KlimPalette.soft(scheme))
             }
             .buttonStyle(KlimSecondaryButtonStyle(active: isFavorite, compact: true))
+
+            downloadButton
+        }
+    }
+
+    @ViewBuilder
+    private var downloadButton: some View {
+        let status = appState.downloadManager.status(for: item.itemId)
+        switch status {
+        case .downloaded(let count):
+            Button {
+                appState.downloadManager.deleteContainer(containerId: item.itemId)
+                appState.showToast("Offline-Download entfernt")
+            } label: {
+                Label("\(count)", systemImage: "arrow.down.circle.fill")
+                    .foregroundColor(KlimPalette.ok(scheme))
+            }
+            .buttonStyle(KlimSecondaryButtonStyle(active: true, compact: true))
+        case .downloading(let progress, _):
+            HStack(spacing: 4) {
+                ProgressView()
+                    .tint(KlimPalette.accent)
+                Text("\(Int(progress * 100))%")
+                    .font(.system(size: 10, weight: .bold, design: .monospaced))
+                    .foregroundColor(KlimPalette.accent)
+            }
+            .padding(.horizontal, 8)
+            .padding(.vertical, 6)
+            .background(KlimPalette.raised(scheme))
+            .clipShape(KlimNotchShape(notch: 2))
+        case .notDownloaded, .failed:
+            Button {
+                if !tracks.isEmpty {
+                    appState.downloadManager.downloadContainer(container: item, tracks: tracks, client: appState.client) { msg in
+                        appState.showToast(msg)
+                    }
+                }
+            } label: {
+                Image(systemName: "arrow.down.circle")
+                    .foregroundColor(KlimPalette.soft(scheme))
+            }
+            .buttonStyle(KlimSecondaryButtonStyle(compact: true))
+            .disabled(tracks.isEmpty)
         }
     }
 

@@ -11,6 +11,7 @@ struct ConnectionSetupView: View {
     }
 
     @State private var serverURL = "http://192.168.188.25:8095"
+    @State private var remoteId = ""
     @State private var authMode: AuthMode = .login
     @State private var username = ""
     @State private var password = ""
@@ -29,6 +30,7 @@ struct ConnectionSetupView: View {
                 VStack(alignment: .leading, spacing: 20) {
                     headerBlock
                     serverCard
+                    remoteCard
                     authCard
                     haSection
                     if let errorText {
@@ -65,6 +67,9 @@ struct ConnectionSetupView: View {
         .onAppear {
             if !appState.serverURL.isEmpty {
                 serverURL = appState.serverURL
+            }
+            if !appState.remoteId.isEmpty {
+                remoteId = appState.remoteId
             }
             if !appState.haServerURL.isEmpty {
                 haURL = appState.haServerURL
@@ -130,6 +135,24 @@ struct ConnectionSetupView: View {
                 }
                 Spacer()
             }
+        }
+        .klimCard()
+    }
+
+    private var remoteCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            KlimSectionHeader(title: "Fernzugriff (Remote-ID)", badge: "AUTO-FALLBACK")
+            TextField("26-STELLIGE REMOTE-ID", text: $remoteId)
+                .textInputAutocapitalization(.characters)
+                .autocorrectionDisabled()
+                .font(.system(size: 14, weight: .bold, design: .monospaced))
+                .padding(12)
+                .background(KlimPalette.raised(scheme))
+                .clipShape(KlimNotchShape(notch: 3))
+                .overlay(KlimNotchShape(notch: 3).stroke(KlimPalette.lineStrong(scheme), lineWidth: 1))
+            Text("Findest du in Music Assistant unter Einstellungen → Fernzugriff. Die App schaltet unterwegs automatisch darauf um.")
+                .font(.system(size: 11))
+                .foregroundColor(KlimPalette.muted(scheme))
         }
         .klimCard()
     }
@@ -223,6 +246,7 @@ struct ConnectionSetupView: View {
         isWorking = true
         defer { isWorking = false }
         do {
+            appState.remoteId = MARemoteConnectionManager.normalizeRemoteID(remoteId)
             if authMode == .login {
                 try await appState.connectWithCredentials(url: serverURL, username: username, password: password)
             } else {

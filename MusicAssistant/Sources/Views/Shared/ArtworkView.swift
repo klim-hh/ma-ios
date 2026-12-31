@@ -13,7 +13,9 @@ struct ArtworkView: View {
     @State private var loadedKey: String = ""
 
     private var url: URL? {
-        appState.client.resolveImageURL(image, size: Int(max(256, min(640, size * 3))))
+        let target = Int(size * 3)
+        let quantized = MAImage.quantizeImageSize(target)
+        return appState.client.resolveImageURL(image, size: quantized)
     }
 
     var body: some View {

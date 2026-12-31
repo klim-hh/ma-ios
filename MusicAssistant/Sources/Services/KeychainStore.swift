@@ -6,6 +6,7 @@ enum KeychainStore {
 
     enum Key: String {
         case maServerURL = "ma_server_url"
+        case maRemoteId = "ma_remote_id"
         case maToken = "ma_token"
         case haServerURL = "ha_server_url"
         case haToken = "ha_token"
